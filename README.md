@@ -120,8 +120,9 @@ address the provider has verified.
 ## Run it automatically with GitHub Actions
 
 The workflow in [.github/workflows/gamedrop.yml](.github/workflows/gamedrop.yml)
-runs at 16:15 UTC, either weekly on Thursdays or daily depending on which `cron`
-line is active, and can also be started by hand.
+runs at 11:15 US Eastern time, shortly after Epic's changeover, either weekly on
+Thursdays or daily depending on which schedule is active. It can also be started
+by hand.
 
 See [docs/PUBLISHING.md](docs/PUBLISHING.md) for the full walkthrough. In short:
 
@@ -129,7 +130,8 @@ See [docs/PUBLISHING.md](docs/PUBLISHING.md) for the full walkthrough. In short:
 2. Add your email settings under **Settings → Secrets and variables → Actions**.
 3. Open the **Actions** tab, enable workflows, and run **GameDrop** once by hand.
 
-To change the schedule, edit the `cron` line. It is always in UTC.
+To change the schedule, edit the `cron` and `timezone` lines. Without a
+`timezone`, GitHub reads the time as UTC.
 
 Region settings are optional repository **variables** (not secrets):
 `EPIC_LOCALE`, `EPIC_COUNTRY`, `TIMEZONE` and `SMTP_SECURITY`.
