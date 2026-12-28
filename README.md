@@ -6,8 +6,8 @@ GameDrop automatically discovers games available for 100% off on digital
 storefronts and sends notifications so you never miss a giveaway.
 
 The first supported storefront is the Epic Games Store. Notifications are sent by
-email, and GitHub Actions runs GameDrop for you on a weekly schedule, so nothing
-needs to stay running on your computer.
+email, and GitHub Actions runs GameDrop for you on a schedule, so nothing needs
+to stay running on your computer.
 
 GameDrop is an independent project. It is not affiliated with or endorsed by Epic
 Games.
@@ -120,7 +120,8 @@ address the provider has verified.
 ## Run it automatically with GitHub Actions
 
 The workflow in [.github/workflows/gamedrop.yml](.github/workflows/gamedrop.yml)
-runs every Thursday at 17:17 UTC and can also be started by hand.
+runs at 17:17 UTC, either weekly on Thursdays or daily depending on which `cron`
+line is active, and can also be started by hand.
 
 See [docs/PUBLISHING.md](docs/PUBLISHING.md) for the full walkthrough. In short:
 
@@ -159,9 +160,9 @@ page instead.
 - **Unofficial data source.** The Epic endpoint is undocumented and can change or
   disappear. If it cannot be read, the run fails with an error and no email is
   sent. A subtler change in field names could make games be skipped silently.
-- **Weekly schedule.** Giveaways that start and end between two runs are missed.
-  Epic often runs daily giveaways in its December sale. The workflow file has a
-  daily schedule you can switch to.
+- **Schedule.** Giveaways that start and end between two runs are missed. Epic
+  often runs daily giveaways in its December sale, so use the daily schedule
+  then.
 - **No history.** Every run emails everything that is free at that moment, even
   if you were already told about it.
 - **Original prices** are often reported as `0` by the feed. GameDrop then shows
