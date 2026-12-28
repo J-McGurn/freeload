@@ -43,34 +43,77 @@ as secrets. Add any of these as repository **variables**:
 
 ## Schedule
 
-The schedule is in
-[.github/workflows/gamedrop.yml](.github/workflows/gamedrop.yml), with a weekly
-and a daily option. Keep one active. Daily suits seasonal sales, but repeats any
-game that stays free.
+GameDrop's timer is set in
+[.github/workflows/gamedrop.yml](.github/workflows/gamedrop.yml). The file has two
+timers, one weekly and one daily. A `#` at the start of a line switches that line
+off. To change timer, remove the `#` from the two lines of one and add it to the
+two lines of the other.
 
-GitHub can start scheduled runs late, and turns them off in public repositories
-after 60 days without activity.
+- **Weekly** suits most of the year.
+- **Daily** suits sales with a new game every day. It emails you the same game
+  again for as long as it stays free.
+
+GitHub's timer can be late. In a public repository, GitHub also switches it off
+after 60 days with no changes to the repository.
 
 <details>
-<summary>More punctual: use an outside scheduler</summary>
+<summary>Optional: get your email on time</summary>
 
-1. Create a
-   [fine-grained token](https://github.com/settings/personal-access-tokens/new)
-   for your fork only, with **Actions: Read and write**.
-2. In a scheduler such as [cron-job.org](https://cron-job.org/en/), create a job:
-   - **URL:**
-     `https://api.github.com/repos/YOUR-USERNAME/gamedrop/actions/workflows/gamedrop.yml/dispatches`
-   - **Method:** `POST`
-   - **Headers:** `Accept: application/vnd.github+json`,
-     `Authorization: Bearer YOUR-TOKEN`,
-     `X-GitHub-Api-Version: 2026-03-10`, `Content-Type: application/json`
-   - **Body:** `{"ref":"main"}`
-   - **Time:** shortly after 11:00 `America/New_York`, when Epic changes its games
-3. Run a test from the scheduler. A `200` response means it worked.
-4. Add the repository variable `EXTERNAL_SCHEDULER` with the value `true`, so
-   GitHub's own schedule doesn't send a second email.
+A free website, [cron-job.org](https://cron-job.org/en/), can start GameDrop for
+you instead of GitHub's timer. Skip this if a late email doesn't bother you.
 
-Runs stop when the token expires, so note the date.
+**Step 1: Make a token, so cron-job.org is allowed to start GameDrop**
+
+1. Open
+   [GitHub's new token page](https://github.com/settings/personal-access-tokens/new)
+   and give the token a name.
+2. Under **Repository access**, choose **Only select repositories** and pick your
+   `gamedrop` fork.
+3. Under **Permissions**, add **Actions** and set it to **Read and write**.
+4. Click **Generate token** and copy it. GitHub only shows it once.
+
+**Step 2: Create the job on cron-job.org**
+
+Sign up and create a cron job that runs every day at 11:15, with the time zone
+`America/New_York`. Epic changes its games at 11:00 there.
+
+For the URL, replace `YOUR-USERNAME` with your GitHub username:
+
+```text
+https://api.github.com/repos/YOUR-USERNAME/gamedrop/actions/workflows/gamedrop.yml/dispatches
+```
+
+Under **Advanced**, set the request method to `POST` and the request body to
+`{"ref":"main"}`. Then add these four headers, replacing `YOUR-TOKEN` with the
+token you copied:
+
+| Key | Value |
+| --- | --- |
+| `Authorization` | `Bearer YOUR-TOKEN` |
+| `Accept` | `application/vnd.github+json` |
+| `X-GitHub-Api-Version` | `2026-03-10` |
+| `Content-Type` | `application/json` |
+
+**Step 3: Test it**
+
+Click **Test Run**. The number `200` means it worked. If a game is free, you'll
+get an email.
+
+**Step 4: Switch off GitHub's timer**
+
+Otherwise GitHub and cron-job.org both start GameDrop, and you get every email
+twice.
+
+1. In your fork, open **Settings → Secrets and variables → Actions**.
+2. Click the **Variables** tab, then **New repository variable**.
+3. For the name, type `EXTERNAL_SCHEDULER`. For the value, type `true`.
+4. Click **Add variable**.
+
+If you stop using cron-job.org, delete this variable, or GameDrop will no longer
+run by itself.
+
+Your token has an expiry date. After it, emails stop until you make a new token
+and put it into cron-job.org.
 
 </details>
 
