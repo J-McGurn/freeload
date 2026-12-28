@@ -235,6 +235,19 @@ any one store currently stops the whole run.
 
 The tests never touch the network.
 
+## Contributing
+
+`main` is the released version and `develop` collects changes for the next one.
+
+1. Branch from `develop`, for example `feature/steam-support`.
+2. Open a pull request **into `develop`**. GitHub preselects `main`, so change
+   the base branch. It is merged with **Squash and merge**.
+3. To release, open a pull request from `develop` into `main` and merge it with a
+   **merge commit**.
+
+Both branches only accept pull requests whose tests pass. Urgent fixes follow the
+same steps.
+
 ## License
 
 [MIT](LICENSE)
