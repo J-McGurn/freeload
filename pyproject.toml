@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gamedrop"
-version = "0.1.0"
+version = "1.0.0"
 description = "GameDrop automatically discovers games available for 100% off on digital storefronts and sends notifications so you never miss a giveaway."
 readme = "README.md"
 requires-python = ">=3.11"
