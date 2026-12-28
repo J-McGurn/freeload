@@ -2,31 +2,124 @@
 
 **Never miss a free game.**
 
-GameDrop automatically discovers games available for 100% off on digital
-storefronts and sends notifications so you never miss a giveaway.
+GameDrop emails you when games are 100% off, with artwork, the offer's end time
+and a link to claim each one. It currently checks the Epic Games Store and runs on
+GitHub Actions, so nothing needs to stay running on your computer.
 
-The first supported storefront is the Epic Games Store. Notifications are sent by
-email, and GitHub Actions runs GameDrop for you on a schedule, so nothing needs
-to stay running on your computer.
+It is an independent project, not affiliated with or endorsed by Epic Games.
 
-GameDrop is an independent project. It is not affiliated with or endorsed by Epic
-Games.
+## Set up your own
 
-## What you get
+1. **Fork** this repository.
+2. In your fork, open **Settings → Secrets and variables → Actions** and add these
+   secrets:
 
-One email containing every verified free game, each with:
+   | Secret | Value |
+   | --- | --- |
+   | `SMTP_HOST` | Your mail server, such as `smtp.gmail.com` |
+   | `SMTP_USERNAME` | The account that sends |
+   | `SMTP_PASSWORD` | Its password, app password or API key |
+   | `EMAIL_TO` | Who receives the email (commas separate several) |
 
-- artwork and a short description
-- a clear **FREE** label, plus the usual price when the store reports one
-- the date and time the offer ends, in your time zone
-- a button to claim it
+3. Open the **Actions** tab, enable workflows, then choose **GameDrop → Run
+   workflow** to test it. No email is sent if nothing is free.
 
-The email has both HTML and plain-text versions.
+**Gmail:** turn on 2-Step Verification and use an
+[App Password](https://myaccount.google.com/apppasswords), without spaces.
+**Outlook:** personal Outlook.com and Hotmail accounts can't send, though they can
+receive.
 
-## Quick start (Windows, PowerShell)
+## Optional settings
 
-You need [Python 3.11 or newer](https://www.python.org/downloads/) and
-[Git](https://git-scm.com/download/win). Run these from the project folder:
+Add `SMTP_PORT` (default `587`, or `465`) or `SMTP_FROM` (default: your username)
+as secrets. Add any of these as repository **variables**:
+
+| Variable | Default |
+| --- | --- |
+| `EPIC_LOCALE` | `en-GB` |
+| `EPIC_COUNTRY` | `GB` |
+| `TIMEZONE` | `Europe/London` |
+| `SMTP_SECURITY` | `auto` (or `starttls`, `ssl`) |
+
+## Schedule
+
+GameDrop's timer is set in
+[.github/workflows/gamedrop.yml](.github/workflows/gamedrop.yml). The file has two
+timers, one weekly and one daily. A `#` at the start of a line switches that line
+off. To change timer, remove the `#` from the two lines of one and add it to the
+two lines of the other.
+
+- **Weekly** suits most of the year.
+- **Daily** suits sales with a new game every day. It emails you the same game
+  again for as long as it stays free.
+
+GitHub's timer can be late. In a public repository, GitHub also switches it off
+after 60 days with no changes to the repository.
+
+<details>
+<summary>Optional: get your email on time</summary>
+
+A free website, [cron-job.org](https://cron-job.org/en/), can start GameDrop for
+you instead of GitHub's timer. Skip this if a late email doesn't bother you.
+
+**Step 1: Make a token, so cron-job.org is allowed to start GameDrop**
+
+1. Open
+   [GitHub's new token page](https://github.com/settings/personal-access-tokens/new)
+   and give the token a name.
+2. Under **Repository access**, choose **Only select repositories** and pick your
+   `gamedrop` fork.
+3. Under **Permissions**, add **Actions** and set it to **Read and write**.
+4. Click **Generate token** and copy it. GitHub only shows it once.
+
+**Step 2: Create the job on cron-job.org**
+
+Sign up and create a cron job that runs every day at 11:15, with the time zone
+`America/New_York`. Epic changes its games at 11:00 there.
+
+For the URL, replace `YOUR-USERNAME` with your GitHub username:
+
+```text
+https://api.github.com/repos/YOUR-USERNAME/gamedrop/actions/workflows/gamedrop.yml/dispatches
+```
+
+Under **Advanced**, set the request method to `POST` and the request body to
+`{"ref":"main"}`. Then add these four headers, replacing `YOUR-TOKEN` with the
+token you copied:
+
+| Key | Value |
+| --- | --- |
+| `Authorization` | `Bearer YOUR-TOKEN` |
+| `Accept` | `application/vnd.github+json` |
+| `X-GitHub-Api-Version` | `2026-03-10` |
+| `Content-Type` | `application/json` |
+
+**Step 3: Test it**
+
+Click **Test Run**. The number `200` means it worked. If a game is free, you'll
+get an email.
+
+**Step 4: Switch off GitHub's timer**
+
+Otherwise GitHub and cron-job.org both start GameDrop, and you get every email
+twice.
+
+1. In your fork, open **Settings → Secrets and variables → Actions**.
+2. Click the **Variables** tab, then **New repository variable**.
+3. For the name, type `EXTERNAL_SCHEDULER`. For the value, type `true`.
+4. Click **Add variable**.
+
+If you stop using cron-job.org, delete this variable, or GameDrop will no longer
+run by itself.
+
+Your token has an expiry date. After it, emails stop until you make a new token
+and put it into cron-job.org.
+
+</details>
+
+## Run it on your computer
+
+Needs [Python 3.11 or newer](https://www.python.org/downloads/). In PowerShell:
 
 ```powershell
 py -m venv .venv
@@ -36,217 +129,35 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
-Preview the email without sending anything (no email settings needed):
+Preview the email in the `preview` folder without sending it:
 
 ```powershell
 .\.venv\Scripts\python.exe -m gamedrop --dry-run
 ```
 
-This writes `preview\email.html` and `preview\email.txt`. Open the HTML file in a
-browser:
+To send for real, copy `.env.example` to `.env`, fill it in and run the same
+command without `--dry-run`.
 
-```powershell
-Invoke-Item preview\email.html
-```
+## Good to know
 
-To send a real email, create your settings file, fill it in, then run GameDrop:
+- A game is listed only if its free promotion is running now and it is a full
+  game, not DLC or a demo. When in doubt, GameDrop leaves it out.
+- The Epic data source is unofficial and could change. If it can't be read, the
+  run fails and no email is sent.
+- GameDrop keeps no history, so each run emails everything free at that moment.
 
-```powershell
-Copy-Item .env.example .env
-```
+## Contributing
 
-```powershell
-.\.venv\Scripts\python.exe -m gamedrop
-```
-
-On macOS or Linux, use `python3 -m venv .venv` and `.venv/bin/python`.
-
-## Configuration
-
-Settings are read from environment variables, or from a `.env` file in the folder
-you run GameDrop from. Real environment variables take priority.
-
-| Name | Required to send | Default | Meaning |
-| --- | --- | --- | --- |
-| `SMTP_HOST` | yes | | Your mail server, such as `smtp.gmail.com` |
-| `SMTP_PORT` | no | `587` | `587` (STARTTLS) or `465` (implicit TLS) |
-| `SMTP_USERNAME` | yes | | Usually your email address |
-| `SMTP_PASSWORD` | yes | | Password, app password or API key |
-| `SMTP_FROM` | no | `SMTP_USERNAME` | Sender address |
-| `EMAIL_TO` | yes | | Recipient; separate several with commas |
-| `SMTP_SECURITY` | no | `auto` | `auto`, `starttls` or `ssl` |
-| `EPIC_LOCALE` | no | `en-GB` | Store language, such as `en-US` |
-| `EPIC_COUNTRY` | no | `GB` | Two-letter store country |
-| `TIMEZONE` | no | `Europe/London` | [Time zone name](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) for expiry times |
-
-Connections are always encrypted and certificates are always checked. There is no
-unencrypted option. Everyone listed in `EMAIL_TO` can see the other addresses.
-
-## Email providers
-
-### Gmail
-
-1. Turn on 2-Step Verification for your Google account.
-2. Create an [App Password](https://myaccount.google.com/apppasswords).
-3. Use it as `SMTP_PASSWORD`, without the spaces.
-
-```text
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-```
-
-### Outlook and Microsoft
-
-GameDrop signs in with a username and password. Microsoft is moving away from
-that, so check which kind of account you have:
-
-- **Personal Outlook.com, Hotmail or Live accounts do not work.** Microsoft's
-  [settings page](https://support.microsoft.com/en-us/office/pop-imap-and-smtp-settings-for-outlook-com-d088b986-291d-42b8-9564-9c414e2aa040)
-  says these accounts require OAuth2, which GameDrop does not support.
-- **Microsoft 365 work or school accounts** (`smtp.office365.com`, port `587`)
-  work only if your administrator allows SMTP AUTH with a password. Microsoft is
-  [switching this off by default](https://techcommunity.microsoft.com/blog/Exchange/updated-exchange-online-smtp-auth-basic-authentication-deprecation-timeline/4489835)
-  from around the end of 2026.
-
-You can still *receive* GameDrop emails at an Outlook address. Only the sending
-account is affected.
-
-### Other SMTP providers
-
-Use the host, port and credentials from your provider. If the username is not an
-email address (some providers use `apikey` or an ID), set `SMTP_FROM` to a sender
-address the provider has verified.
-
-## Run it automatically with GitHub Actions
-
-The workflow in [.github/workflows/gamedrop.yml](.github/workflows/gamedrop.yml)
-runs at 11:15 US Eastern time, shortly after Epic's changeover, either weekly on
-Thursdays or daily depending on which schedule is active. It can also be started
-by hand.
-
-See [docs/PUBLISHING.md](docs/PUBLISHING.md) for the full walkthrough. In short:
-
-1. Fork or push this repository to GitHub.
-2. Add your email settings under **Settings → Secrets and variables → Actions**.
-3. Open the **Actions** tab, enable workflows, and run **GameDrop** once by hand.
-
-To change the schedule, edit the `cron` and `timezone` lines. Without a
-`timezone`, GitHub reads the time as UTC.
-
-Region settings are optional repository **variables** (not secrets):
-`EPIC_LOCALE`, `EPIC_COUNTRY`, `TIMEZONE` and `SMTP_SECURITY`.
-
-### Optional: a more punctual scheduler
-
-GitHub can start scheduled runs late. If that matters to you, an outside
-scheduler such as [cron-job.org](https://cron-job.org/en/) can start the workflow
-instead. GitHub still does the work.
-
-1. Create a
-   [fine-grained token](https://github.com/settings/personal-access-tokens/new)
-   limited to your GameDrop repository, with **Actions: Read and write**.
-2. In the scheduler, create a daily job at 11:15 `America/New_York` with:
-   - **URL:**
-     `https://api.github.com/repos/YOUR-USERNAME/gamedrop/actions/workflows/gamedrop.yml/dispatches`
-   - **Method:** `POST`
-   - **Headers:** `Accept: application/vnd.github+json`,
-     `Authorization: Bearer YOUR-TOKEN`,
-     `X-GitHub-Api-Version: 2026-03-10`, `Content-Type: application/json`
-   - **Body:** `{"ref":"main"}`
-3. Turn on failure notifications, then use the scheduler's test run. It starts a
-   real run.
-4. Once that works, add the repository variable `EXTERNAL_SCHEDULER` with the
-   value `true`.
-
-For weekly runs, schedule the job for Thursdays only.
-
-The scheduler holds your token, so keep its permissions to the above. When the
-token expires, the runs stop until you replace it.
-
-## How GameDrop decides a game is free
-
-An offer is included only when all of these are true:
-
-1. It has a promotion in `promotionalOffers` (upcoming promotions are ignored).
-2. The promotion has started and has not ended, compared in UTC.
-3. It is a `PERCENTAGE` discount with `discountPercentage` of `0`, which in
-   Epic's data means nothing is left to pay.
-4. It lasts no more than 60 days, so permanently free titles are not treated as
-   giveaways.
-5. The feed does not report a current price above zero.
-6. It is identified as a full game, not DLC, an add-on, software or a demo.
-7. It is not a "Mystery Game" placeholder that has no store page yet.
-
-When something is uncertain, GameDrop leaves the game out. Offers that are free
-but skipped are named in the run log.
-
-Claim links come from the feed's product slug or page mappings. GameDrop never
-guesses one: without a usable link, the email links to the store's free games
-page instead.
-
-## Limitations
-
-- **Unofficial data source.** The Epic endpoint is undocumented and can change or
-  disappear. If it cannot be read, the run fails with an error and no email is
-  sent. A subtler change in field names could make games be skipped silently.
-- **Schedule.** Giveaways that start and end between two runs are missed. Epic
-  often runs daily giveaways in its December sale, so use the daily schedule
-  then.
-- **No history.** Every run emails everything that is free at that moment, even
-  if you were already told about it.
-- **Original prices** are often reported as `0` by the feed. GameDrop then shows
-  only **FREE**.
-- **Region.** Results reflect `EPIC_COUNTRY`. Age ratings and regional
-  availability on your own account may differ.
-- **GitHub scheduling.** Scheduled runs can start late. Forks have scheduled
-  workflows turned off until you enable them, and GitHub disables them in public
-  repositories after 60 days without repository activity. Re-enable from the
-  **Actions** tab.
-
-## Project layout
-
-```text
-src/gamedrop/
-  main.py          command line: check stores, then preview or send
-  config.py        settings from the environment
-  models.py        Giveaway, the only thing the email system sees
-  filters.py       rules shared by all stores
-  stores/epic.py   everything specific to the Epic Games Store
-  email_sender.py  rendering and SMTP
-  templates/       email.html and email.txt
-tests/             offline tests with mocked store and mail server
-```
-
-### Adding another storefront
-
-1. Add a module in `src/gamedrop/stores/` with a class that has a `name` and a
-   `fetch_giveaways(now)` method returning `Giveaway` objects. Raise
-   `StorefrontError` if the store cannot be read.
-2. Register it in `build_stores` in `src/gamedrop/main.py`.
-
-The email groups games by store, so it needs no changes. Note that a failure in
-any one store currently stops the whole run.
-
-## Tests
+Branch from `develop` and open a pull request back into `develop`. Releases go
+from `develop` to `main` through another pull request. Tests must pass:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-The tests never touch the network.
-
-## Contributing
-
-`main` is the released version and `develop` collects changes for the next one.
-
-1. Branch from `develop`, for example `feature/steam-support`.
-2. Open a pull request **into `develop`**. GitHub preselects `main`, so change
-   the base branch. It is merged with **Squash and merge**.
-3. To release, open a pull request from `develop` into `main` and merge it with a
-   **merge commit**.
-
-Both branches only accept pull requests whose tests pass. Urgent fixes follow the
-same steps.
+To add a store, create a class in `src/gamedrop/stores/` with a
+`fetch_giveaways(now)` method, and register it in `build_stores` in
+`src/gamedrop/main.py`.
 
 ## License
 
