@@ -74,8 +74,9 @@ you instead of GitHub's timer. Skip this if a late email doesn't bother you.
 
 **Step 2: Create the job on cron-job.org**
 
-Sign up and create a cron job that runs every day at 11:15, with the time zone
-`America/New_York`. Epic changes its games at 11:00 there.
+Sign up and create a cron job that runs every Thursday at 11:15, with the time
+zone `America/New_York`. Epic changes its games at 11:00 there. During sales with
+a new game every day, set it to run daily instead.
 
 For the URL, replace `YOUR-USERNAME` with your GitHub username:
 
