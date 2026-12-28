@@ -8,12 +8,12 @@ on:
     # means clock changes are followed automatically.
     #
     # Weekly (Thursday), for Epic's normal weekly giveaway:
-    # - cron: "15 11 * * 4"
-    #   timezone: "America/New_York"
+    - cron: "15 11 * * 4"
+      timezone: "America/New_York"
     # Daily, for seasonal sales with a new free game every day. GameDrop keeps
     # no history, so a game that stays free is emailed again each day.
-    - cron: "15 11 * * *"
-      timezone: "America/New_York"
+    # - cron: "15 11 * * *"
+    #   timezone: "America/New_York"
   workflow_dispatch:
 
 permissions:
