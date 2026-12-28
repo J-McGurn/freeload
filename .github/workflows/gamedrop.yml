@@ -26,6 +26,10 @@ concurrency:
 jobs:
   notify:
     name: Check for free games
+    # If an outside scheduler starts this workflow (see the README), set the
+    # repository variable EXTERNAL_SCHEDULER to "true". GitHub's own scheduled
+    # runs are then skipped, so you don't get a second email.
+    if: github.event_name != 'schedule' || vars.EXTERNAL_SCHEDULER != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

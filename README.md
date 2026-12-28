@@ -136,6 +136,33 @@ To change the schedule, edit the `cron` and `timezone` lines. Without a
 Region settings are optional repository **variables** (not secrets):
 `EPIC_LOCALE`, `EPIC_COUNTRY`, `TIMEZONE` and `SMTP_SECURITY`.
 
+### Optional: a more punctual scheduler
+
+GitHub can start scheduled runs late. If that matters to you, an outside
+scheduler such as [cron-job.org](https://cron-job.org/en/) can start the workflow
+instead. GitHub still does the work.
+
+1. Create a
+   [fine-grained token](https://github.com/settings/personal-access-tokens/new)
+   limited to your GameDrop repository, with **Actions: Read and write**.
+2. In the scheduler, create a daily job at 11:15 `America/New_York` with:
+   - **URL:**
+     `https://api.github.com/repos/YOUR-USERNAME/gamedrop/actions/workflows/gamedrop.yml/dispatches`
+   - **Method:** `POST`
+   - **Headers:** `Accept: application/vnd.github+json`,
+     `Authorization: Bearer YOUR-TOKEN`,
+     `X-GitHub-Api-Version: 2026-03-10`, `Content-Type: application/json`
+   - **Body:** `{"ref":"main"}`
+3. Turn on failure notifications, then use the scheduler's test run. It starts a
+   real run.
+4. Once that works, add the repository variable `EXTERNAL_SCHEDULER` with the
+   value `true`.
+
+For weekly runs, schedule the job for Thursdays only.
+
+The scheduler holds your token, so keep its permissions to the above. When the
+token expires, the runs stop until you replace it.
+
 ## How GameDrop decides a game is free
 
 An offer is included only when all of these are true:
