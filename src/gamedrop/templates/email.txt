@@ -1,0 +1,24 @@
+{{ app_name | upper }} - {{ tagline }}
+
+{% for store in stores %}
+{{ store.name }} - Free Games Available!
+
+{% for game in store.games %}
+* {{ game.title }}
+{% if game.description %}
+  {{ game.description }}
+{% endif %}
+  Price: {{ game.current_price }}{% if game.original_price %} (normally {{ game.original_price }}){% endif %}
+
+  Free until {{ game.ends }}
+{% if game.claim_url %}
+  Claim: {{ game.claim_url }}
+{% else %}
+  No direct link is available yet. Browse free games: {{ game.store_url }}
+{% endif %}
+
+{% endfor %}
+{% endfor %}
+--
+Delivered by {{ app_name }}.
+Offers can change. Check that the store shows the game as free before you confirm.

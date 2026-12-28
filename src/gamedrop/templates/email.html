@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<title>{{ subject }}</title>
+<style>
+  @media only screen and (max-width: 620px) {
+    .outer { padding: 12px 8px !important; }
+    .inner { padding-left: 18px !important; padding-right: 18px !important; }
+    .button { width: 100% !important; }
+  }
+</style>
+</head>
+<body style="margin:0; padding:0; background-color:#0b0b12;">
+<div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">
+  {% for store in stores %}{% for game in store.games %}{{ game.title }} is free until {{ game.ends }}. {% endfor %}{% endfor %}
+
+</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0b0b12" style="background-color:#0b0b12;">
+<tr>
+<td class="outer" align="center" style="padding:28px 12px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:600px; font-family:'Segoe UI', Helvetica, Arial, sans-serif;">
+
+  <!-- Header -->
+  <tr>
+    <td align="center" style="padding:4px 0 24px 0;">
+      <div style="font-size:34px; line-height:40px; font-weight:800; letter-spacing:-0.5px; color:#ffffff;">Game<span style="color:#a78bfa;">Drop</span></div>
+      <div style="font-size:14px; line-height:20px; color:#9ca3af;">{{ tagline }}</div>
+    </td>
+  </tr>
+
+{% for store in stores %}
+  <tr>
+    <td align="center" style="padding:0 0 20px 0;">
+      <h1 style="margin:0; font-size:22px; line-height:30px; font-weight:700; color:#ffffff;">{{ store.name }} &mdash; Free Games Available!</h1>
+    </td>
+  </tr>
+
+{% for game in store.games %}
+  <!-- Game card -->
+  <tr>
+    <td style="padding:0 0 22px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#171724" style="background-color:#171724; border:1px solid #2c2c40; border-radius:14px; border-collapse:separate; overflow:hidden;">
+{% if game.image_url and not game.image_is_portrait %}
+        <tr>
+          <td style="font-size:0; line-height:0;">
+            <img src="{{ game.image_url }}" alt="{{ game.title }}" width="598" style="display:block; width:100%; max-width:100%; height:auto; border:0; border-radius:13px 13px 0 0; color:#ffffff; font-size:16px; line-height:24px;">
+          </td>
+        </tr>
+{% elif game.image_url %}
+        <tr>
+          <td align="center" style="padding:20px 20px 0 20px;">
+            <img src="{{ game.image_url }}" alt="{{ game.title }}" width="260" style="display:block; width:260px; max-width:100%; height:auto; border:0; border-radius:10px; color:#ffffff;">
+          </td>
+        </tr>
+{% else %}
+        <tr>
+          <td align="center" bgcolor="#2a2150" style="background-color:#2a2150; padding:34px 20px; border-radius:13px 13px 0 0; font-size:20px; font-weight:800; color:#c4b5fd;">&#127918; {{ app_name }}</td>
+        </tr>
+{% endif %}
+        <tr>
+          <td class="inner" style="padding:20px 26px 24px 26px;">
+            <h2 style="margin:0 0 8px 0; font-size:21px; line-height:28px; font-weight:700; color:#ffffff;">{{ game.title }}</h2>
+{% if game.description %}
+            <p style="margin:0 0 16px 0; font-size:15px; line-height:23px; color:#c3c6d1;">{{ game.description }}</p>
+{% endif %}
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td bgcolor="#22c55e" style="background-color:#22c55e; border-radius:6px; padding:5px 12px; font-size:16px; line-height:20px; font-weight:800; letter-spacing:1px; color:#04130a;">{{ game.current_price }}</td>
+{% if game.original_price %}
+                <td style="padding-left:12px; font-size:16px; color:#8b8fa3;"><s style="text-decoration:line-through;">{{ game.original_price }}</s></td>
+{% endif %}
+              </tr>
+            </table>
+            <p style="margin:12px 0 18px 0; font-size:13px; line-height:19px; color:#fbbf24;">&#9203; Free until {{ game.ends }}</p>
+{% if game.claim_url %}
+            <table role="presentation" class="button" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td align="center" bgcolor="#7c3aed" style="background-color:#7c3aed; border-radius:9px;">
+                  <a href="{{ game.claim_url }}" style="display:block; padding:13px 30px; font-size:16px; line-height:20px; font-weight:700; color:#ffffff; text-decoration:none;">Claim free game</a>
+                </td>
+              </tr>
+            </table>
+{% else %}
+            <p style="margin:0; font-size:14px; line-height:21px; color:#c3c6d1;">A direct link to this game isn't available yet. <a href="{{ game.store_url }}" style="color:#a78bfa; text-decoration:underline;">Browse the {{ store.name }} free games page</a>.</p>
+{% endif %}
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+{% endfor %}
+{% endfor %}
+
+  <!-- Footer -->
+  <tr>
+    <td align="center" style="padding:8px 16px 4px 16px; border-top:1px solid #23233a;">
+      <p style="margin:14px 0 4px 0; font-size:13px; line-height:19px; font-weight:700; color:#c3c6d1;">Delivered by {{ app_name }}.</p>
+      <p style="margin:0; font-size:12px; line-height:18px; color:#8b8fa3;">Offers can change. Check that the store shows the game as free before you confirm.</p>
+    </td>
+  </tr>
+
+</table>
+</td>
+</tr>
+</table>
+</body>
+</html>

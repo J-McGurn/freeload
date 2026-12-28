@@ -1,0 +1,57 @@
+name: GameDrop
+
+on:
+  schedule:
+    # Times are UTC: minute hour day-of-month month day-of-week.
+    # Thursday 17:17 UTC, after Epic's usual weekly refresh.
+    - cron: "17 17 * * 4"
+    # Epic gives away a game every day during some seasonal sales. To catch
+    # those, use this daily schedule instead. GameDrop keeps no history, so it
+    # will email the same game again for as long as it stays free.
+    # - cron: "17 17 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gamedrop
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    name: Check for free games
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install GameDrop
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install --no-deps .
+
+      - name: Run GameDrop
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          # Optional repository *variables*; the defaults apply when unset.
+          SMTP_SECURITY: ${{ vars.SMTP_SECURITY }}
+          EPIC_LOCALE: ${{ vars.EPIC_LOCALE }}
+          EPIC_COUNTRY: ${{ vars.EPIC_COUNTRY }}
+          TIMEZONE: ${{ vars.TIMEZONE }}
+        run: python -m gamedrop

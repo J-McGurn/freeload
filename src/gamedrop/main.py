@@ -1,0 +1,118 @@
+"""GameDrop command line entry point.
+
+Exit codes: 0 success (including "nothing free right now"), 1 a store check or
+the email failed, 2 the configuration is missing or invalid.
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+from gamedrop.config import AppConfig, ConfigError, load_app_config, load_smtp_config
+from gamedrop.email_sender import (
+    EmailError,
+    build_message,
+    format_datetime,
+    render_email,
+    send_message,
+)
+from gamedrop.filters import unique_and_sorted
+from gamedrop.stores import Storefront, StorefrontError
+from gamedrop.stores.epic import EpicGamesStore
+
+log = logging.getLogger("gamedrop")
+
+
+def build_stores(config: AppConfig) -> list[Storefront]:
+    """The storefronts to check. Register new integrations here."""
+    return [EpicGamesStore(locale=config.epic_locale, country=config.epic_country)]
+
+
+def _parse_args(argv: list[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="gamedrop", description="GameDrop - never miss a free game."
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="write the email to files instead of sending it (no SMTP needed)",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("preview"),
+        help="where --dry-run writes email.html and email.txt (default: preview)",
+    )
+    return parser.parse_args(argv)
+
+
+def run(args: argparse.Namespace) -> int:
+    config = load_app_config()
+    # Checked before anything else, so a broken setup fails on every run and not
+    # only in a week that happens to have a free game.
+    smtp = None if args.dry_run else load_smtp_config()
+
+    now = datetime.now(timezone.utc)
+    giveaways = []
+    for store in build_stores(config):
+        log.info("Checking %s...", store.name)
+        giveaways.extend(store.fetch_giveaways(now))
+    giveaways = unique_and_sorted(giveaways)
+
+    if not giveaways:
+        log.info("No verified free games right now. No email was sent.")
+        return 0
+
+    log.info("Found %d free game(s):", len(giveaways))
+    for game in giveaways:
+        log.info(
+            "  - %s [%s] free until %s - %s",
+            game.title,
+            game.store,
+            format_datetime(game.end, config.timezone),
+            game.claim_url or "no direct link yet",
+        )
+
+    rendered = render_email(giveaways, config.timezone)
+
+    if smtp is None:
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        (args.output_dir / "email.html").write_text(rendered.html, encoding="utf-8")
+        (args.output_dir / "email.txt").write_text(rendered.text, encoding="utf-8")
+        log.info("Dry run: no email sent.")
+        log.info("Subject: %s", rendered.subject)
+        log.info("Preview written to %s", (args.output_dir / "email.html").resolve())
+        return 0
+
+    send_message(build_message(rendered, smtp), smtp)
+    log.info("Email sent to %d recipient(s).", len(smtp.recipients))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parse_args(argv)
+    # A redirected Windows console may not be able to print every character.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
+    # Real environment variables take priority over the .env file.
+    # utf-8-sig also accepts the byte order mark some Windows editors add.
+    load_dotenv(Path.cwd() / ".env", encoding="utf-8-sig")
+
+    try:
+        return run(args)
+    except ConfigError as error:
+        log.error("GameDrop configuration error: %s", error)
+        return 2
+    except StorefrontError as error:
+        log.error("GameDrop error: %s No email was sent.", error)
+        return 1
+    except EmailError as error:
+        log.error("GameDrop email error: %s", error)
+        return 1

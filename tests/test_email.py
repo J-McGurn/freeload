@@ -1,0 +1,216 @@
+"""Email rendering and SMTP sending."""
+
+import smtplib
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from gamedrop import email_sender
+from gamedrop.config import SMTPConfig
+from gamedrop.email_sender import (
+    EmailError,
+    build_message,
+    render_email,
+    send_message,
+)
+from gamedrop.models import Giveaway
+
+LONDON = ZoneInfo("Europe/London")
+CONFIG = SMTPConfig(
+    host="smtp.example.com",
+    port=587,
+    username="sender@example.com",
+    password="test-password",
+    sender="sender@example.com",
+    recipients=("player@example.org",),
+    security="starttls",
+)
+
+
+def giveaway(**changes):
+    start = datetime(2026, 12, 27, 16, tzinfo=timezone.utc)
+    game = Giveaway(
+        store="Epic Games",
+        offer_id="mv3",
+        title="Monument Valley 3",
+        start=start,
+        end=start + timedelta(days=1),
+        store_url="https://store.epicgames.com/en-GB/free-games",
+        claim_url="https://store.epicgames.com/en-GB/p/monument-valley-3-e8f642",
+        description="Guide Noor on a new adventure.",
+        image_url="https://cdn.example/wide.jpg",
+    )
+    return replace(game, **changes)
+
+
+def test_email_contains_the_game_details():
+    email = render_email([giveaway(original_price="£11.89")], LONDON)
+    assert email.subject == "GameDrop: Monument Valley 3 is free on Epic Games"
+    for body in (email.html, email.text):
+        assert "Monument Valley 3" in body
+        assert "Guide Noor" in body
+        assert "FREE" in body
+        assert "£11.89" in body
+        assert "Monday 28 December 2026 at 16:00 GMT" in body
+        assert "monument-valley-3-e8f642" in body
+        assert "Delivered by GameDrop." in body
+    assert "Never miss a free game." in email.html
+    assert "Epic Games &mdash; Free Games Available!" in email.html
+    assert "<s " in email.html
+
+
+def test_expiry_is_shown_in_the_configured_time_zone():
+    end = datetime(2026, 7, 2, 15, tzinfo=timezone.utc)
+    email = render_email([giveaway(end=end)], LONDON)
+    assert "Thursday 2 July 2026 at 16:00 BST" in email.text
+
+
+def test_unknown_original_price_shows_only_free():
+    email = render_email([giveaway(original_price=None)], LONDON)
+    assert "<s " not in email.html
+    assert "£" not in email.html + email.text
+
+
+def test_every_game_is_in_the_same_email():
+    games = [giveaway(offer_id=str(n), title=f"Game {n}") for n in range(12)]
+    email = render_email(games, LONDON)
+    assert email.subject == "GameDrop: 12 free games on Epic Games"
+    assert email.html.count("Claim free game") == 12
+    assert all(f"Game {n}" in email.text for n in range(12))
+
+
+def test_missing_artwork_still_renders():
+    email = render_email([giveaway(image_url=None)], LONDON)
+    assert "<img" not in email.html
+    assert "Monument Valley 3" in email.html
+
+
+def test_portrait_artwork_is_not_stretched():
+    email = render_email([giveaway(image_is_portrait=True)], LONDON)
+    assert 'width="260"' in email.html
+
+
+def test_missing_description_still_renders():
+    email = render_email([giveaway(description=None)], LONDON)
+    assert "None" not in email.html + email.text
+    assert "Monument Valley 3" in email.html
+
+
+def test_missing_claim_url_produces_no_broken_link():
+    email = render_email([giveaway(claim_url=None)], LONDON)
+    assert "Claim free game" not in email.html
+    assert 'href=""' not in email.html
+    assert "None" not in email.html + email.text
+    assert "https://store.epicgames.com/en-GB/free-games" in email.html
+    assert "No direct link" in email.text
+
+
+def test_long_descriptions_are_shortened():
+    email = render_email([giveaway(description="word " * 200)], LONDON)
+    assert "…" in email.text
+    assert email.text.count("word") < 50
+
+
+def test_store_text_is_escaped_in_html():
+    email = render_email([giveaway(title="<script>alert(1)</script>")], LONDON)
+    assert "<script>" not in email.html
+    assert "&lt;script&gt;" in email.html
+
+
+def test_an_empty_email_is_never_rendered():
+    with pytest.raises(ValueError):
+        render_email([], LONDON)
+
+
+def test_naive_datetimes_are_rejected():
+    with pytest.raises(ValueError):
+        giveaway(end=datetime(2026, 12, 28, 16))
+
+
+def test_message_has_plain_text_and_html_versions():
+    message = build_message(render_email([giveaway()], LONDON), CONFIG)
+    assert message["From"] == "GameDrop <sender@example.com>"
+    assert message["To"] == "player@example.org"
+    assert message["Message-ID"].endswith("@example.com>")
+    types = [part.get_content_type() for part in message.iter_parts()]
+    assert types == ["text/plain", "text/html"]
+
+
+class FakeSMTP:
+    """Records the conversation in place of a real server."""
+
+    events: list = []
+    login_error: Exception | None = None
+
+    def __init__(self, host, port, timeout=None, context=None):
+        self.events.append(("connect", host, port, context is not None))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def starttls(self, context=None):
+        assert context is not None and context.check_hostname
+        self.events.append(("starttls",))
+
+    def login(self, username, password):
+        if self.login_error:
+            raise self.login_error
+        self.events.append(("login", username))
+
+    def send_message(self, message):
+        self.events.append(("send", message["To"]))
+        return {}
+
+
+@pytest.fixture
+def smtp(monkeypatch):
+    FakeSMTP.events, FakeSMTP.login_error = [], None
+    monkeypatch.setattr(email_sender.smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(email_sender.smtplib, "SMTP_SSL", FakeSMTP)
+    return FakeSMTP
+
+
+def message_for(config):
+    return build_message(render_email([giveaway()], LONDON), config)
+
+
+def test_starttls_happens_before_login(smtp):
+    send_message(message_for(CONFIG), CONFIG)
+    assert [event[0] for event in smtp.events] == [
+        "connect",
+        "starttls",
+        "login",
+        "send",
+    ]
+
+
+def test_implicit_tls_uses_a_verified_context(smtp):
+    config = replace(CONFIG, port=465, security="ssl")
+    send_message(message_for(config), config)
+    assert smtp.events[0] == ("connect", "smtp.example.com", 465, True)
+    assert ("starttls",) not in smtp.events
+
+
+@pytest.mark.parametrize(
+    "host, hint",
+    [("smtp.gmail.com", "App Password"), ("smtp-mail.outlook.com", "OAuth2")],
+)
+def test_rejected_login_gives_a_provider_hint_without_secrets(smtp, host, hint):
+    smtp.login_error = smtplib.SMTPAuthenticationError(535, b"test-password bad")
+    config = replace(CONFIG, host=host)
+    with pytest.raises(EmailError, match=hint) as caught:
+        send_message(message_for(config), config)
+    assert "test-password" not in str(caught.value)
+    assert not any(event[0] == "send" for event in smtp.events)
+
+
+def test_connection_failure_is_reported(smtp):
+    smtp.login_error = OSError("player@example.org unreachable")
+    with pytest.raises(EmailError) as caught:
+        send_message(message_for(CONFIG), CONFIG)
+    assert "player@example.org" not in str(caught.value)
