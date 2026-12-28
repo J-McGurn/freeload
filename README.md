@@ -120,7 +120,7 @@ address the provider has verified.
 ## Run it automatically with GitHub Actions
 
 The workflow in [.github/workflows/gamedrop.yml](.github/workflows/gamedrop.yml)
-runs at 17:17 UTC, either weekly on Thursdays or daily depending on which `cron`
+runs at 16:15 UTC, either weekly on Thursdays or daily depending on which `cron`
 line is active, and can also be started by hand.
 
 See [docs/PUBLISHING.md](docs/PUBLISHING.md) for the full walkthrough. In short:

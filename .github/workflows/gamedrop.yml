@@ -3,14 +3,14 @@ name: GameDrop
 on:
   schedule:
     # Times are UTC: minute hour day-of-month month day-of-week.
-    # Keep exactly one of the two cron lines below active. Both run at 17:17,
-    # after Epic's usual changeover.
+    # Keep exactly one of the two cron lines below active. Both run at 16:15,
+    # shortly after Epic's usual changeover (15:00 or 16:00 UTC).
     #
     # Weekly (Thursday), for Epic's normal weekly giveaway:
-    # - cron: "17 17 * * 4"
+    # - cron: "15 16 * * 4"
     # Daily, for seasonal sales with a new free game every day. GameDrop keeps
     # no history, so a game that stays free is emailed again each day.
-    - cron: "17 17 * * *"
+    - cron: "15 16 * * *"
   workflow_dispatch:
 
 permissions:
