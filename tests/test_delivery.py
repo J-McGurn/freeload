@@ -113,7 +113,13 @@ def test_the_welcome_email_is_prepared_with_a_placeholder_link():
     site = FakeSite([])
     prepare_welcome(site, [game()], LONDON)
     offers, subject, html, text = site.latest
-    assert offers == [{"key": offer_key(game()), "ends": game().end.isoformat()}]
+    (offer,) = offers
+    assert offer["key"] == offer_key(game())
+    assert offer["ends"] == game().end.isoformat()
+    # For the homepage, in the site's time zone.
+    assert offer["title"] == "Game 1"
+    assert offer["ends_text"] == "Thursday 7 January 2027 at 16:00 GMT"
+    assert offer["store_url"] == "https://store.example/free"
     assert subject.startswith("Welcome")
     assert "__UNSUBSCRIBE_URL__" in html and "__UNSUBSCRIBE_URL__" in text
 

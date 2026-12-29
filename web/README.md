@@ -1,7 +1,7 @@
-# Freeload signup pages
+# Freeload website
 
-A Cloudflare Worker: signup, confirmation and unsubscribe, with the list in a D1
-database. It sends the confirmation and welcome emails through Gmail. The daily
+A Cloudflare Worker: the homepage, signup, confirmation and unsubscribe, with the
+list in a D1 database. The homepage shows the games the last daily run sent it. It sends the confirmation and welcome emails through Gmail. The daily
 alerts are sent by the Python program, which asks the site who is due what.
 
 ## Test

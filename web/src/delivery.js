@@ -48,6 +48,19 @@ export async function saveLatest(db, { offers, subject, html, text }) {
 }
 
 /**
+ * The promotions the homepage can show: [] if the last run found none, or null
+ * if the site can't say (no run yet, or everything it knows about has ended).
+ */
+export async function freeNow(db, now) {
+  const row = await db.prepare("SELECT offers FROM latest_email WHERE id = 1").first();
+  if (!row) return null;
+  const offers = JSON.parse(row.offers);
+  if (!offers.length) return [];
+  const games = offers.filter((o) => o.title && Date.parse(o.ends) > now);
+  return games.length ? games : null;
+}
+
+/**
  * The welcome email for someone who has just confirmed, or null if there is none
  * to send. Anyone skipped here gets the games in the next daily run instead.
  */

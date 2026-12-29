@@ -112,3 +112,61 @@ test("unsubscribing also forgets what was sent", async () => {
   await app.api("/api/sent", { token, offers: [GAME.key] });
   assert.equal(app.env.DB.sqlite.prepare("SELECT COUNT(*) AS n FROM deliveries").get().n, 0);
 });
+
+const SHOWN = {
+  ...GAME,
+  title: "Tom & Jerry <Deluxe>",
+  store: "Epic Games",
+  ends_text: "Thursday 7 January 2027 at 16:00 GMT",
+  claim_url: "https://store.example/p/game",
+  image_url: "https://cdn1.epicgames.com/wide.jpg",
+  original_price: "£11.89",
+};
+
+const homepage = async (app) => (await app.request("/")).text();
+
+test("the homepage shows what is free now, with store text escaped", async () => {
+  const app = setup();
+  await app.api("/api/latest", { ...LATEST, offers: [SHOWN] });
+  const page = await homepage(app);
+  assert.match(page, /Tom &amp; Jerry &lt;Deluxe&gt;/);
+  assert.match(page, /Free until Thursday 7 January 2027/);
+  assert.match(page, /href="https:\/\/store\.example\/p\/game">Claim on Epic Games</);
+  assert.match(page, /src="https:\/\/cdn1\.epicgames\.com\/wide\.jpg"/);
+});
+
+test("the homepage ignores links that are not https", async () => {
+  const app = setup();
+  const offers = [{ ...SHOWN, claim_url: "javascript:alert(1)", image_url: "http://example.com/a.jpg" }];
+  await app.api("/api/latest", { ...LATEST, offers });
+  const page = await homepage(app);
+  assert.doesNotMatch(page, /javascript:|http:\/\/example\.com/);
+});
+
+test("the homepage only says nothing is free when the last run found nothing", async () => {
+  const app = setup();
+  // No run yet, or one from before game details were sent: no section at all.
+  assert.doesNotMatch(await homepage(app), /Free right now/);
+  await app.api("/api/latest", LATEST);
+  assert.doesNotMatch(await homepage(app), /Free right now/);
+
+  await app.api("/api/latest", { offers: [], subject: "-", html: "-", text: "-" });
+  assert.match(await homepage(app), /Nothing free right now/);
+
+  await app.api("/api/latest", { ...LATEST, offers: [SHOWN] });
+  app.state.now = Date.parse(SHOWN.ends);
+  assert.doesNotMatch(await homepage(app), /Free right now/);
+});
+
+test("a full list replaces the form but still shows the games", async () => {
+  const app = setup();
+  await app.api("/api/latest", { ...LATEST, offers: [SHOWN] });
+  const add = app.env.DB.sqlite.prepare(
+    "INSERT INTO subscribers (email, status, token, created_at, emailed_at) VALUES (?, 'confirmed', ?, 0, 0)",
+  );
+  for (let n = 0; n < 300; n++) add.run(`p${n}@example.com`, `t${n}`);
+  const page = await homepage(app);
+  assert.match(page, /We're full for now/);
+  assert.doesNotMatch(page, /<form|challenges\.cloudflare\.com/);
+  assert.match(page, /Claim on Epic Games/);
+});
