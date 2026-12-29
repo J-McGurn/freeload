@@ -7,15 +7,15 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from gamedrop import email_sender
-from gamedrop.config import SMTPConfig
-from gamedrop.email_sender import (
+from freeload import email_sender
+from freeload.config import SMTPConfig
+from freeload.email_sender import (
     EmailError,
     build_message,
     render_email,
     send_message,
 )
-from gamedrop.models import Giveaway
+from freeload.models import Giveaway
 
 LONDON = ZoneInfo("Europe/London")
 CONFIG = SMTPConfig(
@@ -47,7 +47,7 @@ def giveaway(**changes):
 
 def test_email_contains_the_game_details():
     email = render_email([giveaway(original_price="£11.89")], LONDON)
-    assert email.subject == "GameDrop: Monument Valley 3 is free on Epic Games"
+    assert email.subject == "Freeload: Monument Valley 3 is free on Epic Games"
     for body in (email.html, email.text):
         assert "Monument Valley 3" in body
         assert "Guide Noor" in body
@@ -55,8 +55,8 @@ def test_email_contains_the_game_details():
         assert "£11.89" in body
         assert "Monday 28 December 2026 at 16:00 GMT" in body
         assert "monument-valley-3-e8f642" in body
-        assert "Delivered by GameDrop." in body
-    assert "Never miss a free game." in email.html
+        assert "Delivered by Freeload." in body
+    assert "Grab it. Keep it." in email.html
     assert "Epic Games &mdash; Free Games Available!" in email.html
     assert "<s " in email.html
 
@@ -76,14 +76,14 @@ def test_unknown_original_price_shows_only_free():
 def test_every_game_is_in_the_same_email():
     games = [giveaway(offer_id=str(n), title=f"Game {n}") for n in range(12)]
     email = render_email(games, LONDON)
-    assert email.subject == "GameDrop: 12 free games on Epic Games"
+    assert email.subject == "Freeload: 12 free games on Epic Games"
     assert email.html.count("Claim free game") == 12
     assert all(f"Game {n}" in email.text for n in range(12))
 
 
 def test_missing_artwork_still_renders():
     email = render_email([giveaway(image_url=None)], LONDON)
-    assert "<img" not in email.html
+    assert email.html.count("<img") == 1  # only the logo
     assert "Monument Valley 3" in email.html
 
 
@@ -131,11 +131,25 @@ def test_naive_datetimes_are_rejected():
 
 def test_message_has_plain_text_and_html_versions():
     message = build_message(render_email([giveaway()], LONDON), CONFIG)
-    assert message["From"] == "GameDrop <sender@example.com>"
+    assert message["From"] == "Freeload <sender@example.com>"
     assert message["To"] == "player@example.org"
     assert message["Message-ID"].endswith("@example.com>")
     types = [part.get_content_type() for part in message.iter_parts()]
-    assert types == ["text/plain", "text/html"]
+    assert types == ["text/plain", "multipart/related"]
+
+
+def test_the_logo_travels_inside_the_email():
+    message = build_message(render_email([giveaway()], LONDON), CONFIG)
+    html, logo = list(message.iter_parts())[1].iter_parts()
+    assert "cid:freeload-logo" in html.get_content()
+    assert logo["Content-ID"] == "<freeload-logo>"
+    assert logo.get_content().startswith(b"\x89PNG")
+
+
+def test_dry_run_preview_shows_the_logo_without_an_email_client():
+    html = email_sender.preview_html(render_email([giveaway()], LONDON))
+    assert "cid:" not in html
+    assert "data:image/png;base64," in html
 
 
 class FakeSMTP:

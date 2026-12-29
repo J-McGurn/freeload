@@ -16,9 +16,9 @@ from requests.adapters import HTTPAdapter
 from requests.utils import requote_uri
 from urllib3.util.retry import Retry
 
-from gamedrop.filters import is_current, is_limited_time, parse_timestamp
-from gamedrop.models import Giveaway
-from gamedrop.stores import StorefrontError
+from freeload.filters import is_current, is_limited_time, parse_timestamp
+from freeload.models import Giveaway
+from freeload.stores import StorefrontError
 
 log = logging.getLogger(__name__)
 
@@ -106,7 +106,7 @@ def extract_elements(data: object) -> list[dict]:
     if not any("promotions" in element for element in elements):
         raise StorefrontError(
             "The Epic Games Store feed no longer contains promotion data. Its "
-            "format has probably changed and GameDrop needs updating."
+            "format has probably changed and Freeload needs updating."
         )
     return elements
 

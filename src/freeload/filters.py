@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 
-from gamedrop.models import Giveaway
+from freeload.models import Giveaway
 
 # Real giveaways last days, or a couple of weeks. A "free" promotion running
 # longer than this is treated as a permanently free title, not a giveaway.

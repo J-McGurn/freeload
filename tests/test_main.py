@@ -4,9 +4,9 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from gamedrop import main as app
-from gamedrop.models import Giveaway
-from gamedrop.stores import StorefrontError
+from freeload import main as app
+from freeload.models import Giveaway
+from freeload.stores import StorefrontError
 
 SETTINGS = (
     "SMTP_HOST",

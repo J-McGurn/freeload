@@ -1,4 +1,4 @@
-name: GameDrop
+name: Freeload
 
 on:
   schedule:
@@ -10,7 +10,7 @@ on:
     # Weekly (Thursday), for Epic's normal weekly giveaway:
     - cron: "15 11 * * 4"
       timezone: "America/New_York"
-    # Daily, for seasonal sales with a new free game every day. GameDrop keeps
+    # Daily, for seasonal sales with a new free game every day. Freeload keeps
     # no history, so a game that stays free is emailed again each day.
     # - cron: "15 11 * * *"
     #   timezone: "America/New_York"
@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gamedrop
+  group: freeload
   cancel-in-progress: false
 
 jobs:
@@ -46,10 +46,10 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      - name: Install GameDrop
+      - name: Install Freeload
         run: python -m pip install .
 
-      - name: Run GameDrop
+      - name: Run Freeload
         env:
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
@@ -62,4 +62,4 @@ jobs:
           EPIC_LOCALE: ${{ vars.EPIC_LOCALE }}
           EPIC_COUNTRY: ${{ vars.EPIC_COUNTRY }}
           TIMEZONE: ${{ vars.TIMEZONE }}
-        run: python -m gamedrop
+        run: python -m freeload
