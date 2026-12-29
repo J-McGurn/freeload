@@ -1,7 +1,7 @@
 """Storefront integrations.
 
 To support another store, add a module here with a class that satisfies
-:class:`Storefront`, then register it in ``gamedrop.main.build_stores``.
+:class:`Storefront`, then register it in ``freeload.main.build_stores``.
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Protocol
 
-from gamedrop.models import Giveaway
+from freeload.models import Giveaway
 
 
 class StorefrontError(Exception):

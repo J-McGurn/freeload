@@ -1,10 +1,11 @@
-"""Render the GameDrop email and send it over SMTP.
+"""Render the Freeload email and send it over SMTP.
 
 Nothing here knows about any particular storefront.
 """
 
 from __future__ import annotations
 
+import base64
 import logging
 import smtplib
 import ssl
@@ -12,24 +13,27 @@ from dataclasses import dataclass
 from datetime import datetime
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid, parseaddr
+from importlib.resources import files
 from itertools import groupby
 from zoneinfo import ZoneInfo
 
 from jinja2 import Environment, PackageLoader, StrictUndefined, select_autoescape
 
-from gamedrop.config import SMTPConfig
-from gamedrop.models import Giveaway
+from freeload.config import SMTPConfig
+from freeload.models import Giveaway
 
 log = logging.getLogger(__name__)
 
-APP_NAME = "GameDrop"
-TAGLINE = "Never miss a free game."
+APP_NAME = "Freeload"
+TAGLINE = "Grab it. Keep it."
+# The logo travels inside the email, so it shows without being hosted anywhere.
+LOGO_CID = "freeload-logo"
 DESCRIPTION_LIMIT = 220
 TIMEOUT_SECONDS = 30
 MICROSOFT_HOSTS = ("outlook.com", "office365.com", "live.com", "hotmail.com")
 
 _templates = Environment(
-    loader=PackageLoader("gamedrop", "templates"),
+    loader=PackageLoader("freeload", "templates"),
     autoescape=select_autoescape(["html"]),
     undefined=StrictUndefined,
     trim_blocks=True,
@@ -52,6 +56,16 @@ def format_datetime(value: datetime, zone: ZoneInfo) -> str:
     local = value.astimezone(zone)
     # Built by hand: the "no leading zero" strftime code differs on Windows.
     return f"{local:%A} {local.day} {local:%B %Y} at {local:%H:%M %Z}"
+
+
+def _logo_bytes() -> bytes:
+    return files("freeload").joinpath("templates", "logo.png").read_bytes()
+
+
+def preview_html(rendered: RenderedEmail) -> str:
+    """The HTML as a standalone page, with the logo inside it, for --dry-run."""
+    data = base64.b64encode(_logo_bytes()).decode("ascii")
+    return rendered.html.replace(f"cid:{LOGO_CID}", f"data:image/png;base64,{data}")
 
 
 def shorten(text: str | None, limit: int = DESCRIPTION_LIMIT) -> str | None:
@@ -99,6 +113,7 @@ def render_email(giveaways: list[Giveaway], zone: ZoneInfo) -> RenderedEmail:
         "tagline": TAGLINE,
         "subject": _subject(giveaways),
         "stores": stores,
+        "logo_src": f"cid:{LOGO_CID}",
     }
     return RenderedEmail(
         subject=context["subject"],
@@ -119,6 +134,14 @@ def build_message(rendered: RenderedEmail, config: SMTPConfig) -> EmailMessage:
     message["Message-ID"] = make_msgid(domain=address.rsplit("@", 1)[1])
     message.set_content(rendered.text)
     message.add_alternative(rendered.html, subtype="html")
+    message.get_payload()[1].add_related(
+        _logo_bytes(),
+        maintype="image",
+        subtype="png",
+        cid=f"<{LOGO_CID}>",
+        filename="freeload-logo.png",
+        disposition="inline",
+    )
     return message
 
 

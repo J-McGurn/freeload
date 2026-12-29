@@ -6,8 +6,8 @@ import pytest
 import requests
 
 from conftest import NOW, element, feed, promotion, promotions
-from gamedrop.stores import StorefrontError
-from gamedrop.stores.epic import API_URL, EpicGamesStore, parse_offers
+from freeload.stores import StorefrontError
+from freeload.stores.epic import API_URL, EpicGamesStore, parse_offers
 
 
 def parse_one(**changes):

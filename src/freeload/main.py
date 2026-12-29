@@ -1,4 +1,4 @@
-"""GameDrop command line entry point.
+"""Freeload command line entry point.
 
 Exit codes: 0 success (including "nothing free right now"), 1 a store check or
 the email failed, 2 the configuration is missing or invalid.
@@ -14,19 +14,20 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from gamedrop.config import AppConfig, ConfigError, load_app_config, load_smtp_config
-from gamedrop.email_sender import (
+from freeload.config import AppConfig, ConfigError, load_app_config, load_smtp_config
+from freeload.email_sender import (
     EmailError,
     build_message,
     format_datetime,
+    preview_html,
     render_email,
     send_message,
 )
-from gamedrop.filters import unique_and_sorted
-from gamedrop.stores import Storefront, StorefrontError
-from gamedrop.stores.epic import EpicGamesStore
+from freeload.filters import unique_and_sorted
+from freeload.stores import Storefront, StorefrontError
+from freeload.stores.epic import EpicGamesStore
 
-log = logging.getLogger("gamedrop")
+log = logging.getLogger("freeload")
 
 
 def build_stores(config: AppConfig) -> list[Storefront]:
@@ -36,7 +37,7 @@ def build_stores(config: AppConfig) -> list[Storefront]:
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="gamedrop", description="GameDrop - never miss a free game."
+        prog="freeload", description="Freeload - grab it, keep it."
     )
     parser.add_argument(
         "--dry-run",
@@ -83,7 +84,9 @@ def run(args: argparse.Namespace) -> int:
 
     if smtp is None:
         args.output_dir.mkdir(parents=True, exist_ok=True)
-        (args.output_dir / "email.html").write_text(rendered.html, encoding="utf-8")
+        (args.output_dir / "email.html").write_text(
+            preview_html(rendered), encoding="utf-8"
+        )
         (args.output_dir / "email.txt").write_text(rendered.text, encoding="utf-8")
         log.info("Dry run: no email sent.")
         log.info("Subject: %s", rendered.subject)
@@ -108,11 +111,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return run(args)
     except ConfigError as error:
-        log.error("GameDrop configuration error: %s", error)
+        log.error("Freeload configuration error: %s", error)
         return 2
     except StorefrontError as error:
-        log.error("GameDrop error: %s No email was sent.", error)
+        log.error("Freeload error: %s No email was sent.", error)
         return 1
     except EmailError as error:
-        log.error("GameDrop email error: %s", error)
+        log.error("Freeload email error: %s", error)
         return 1

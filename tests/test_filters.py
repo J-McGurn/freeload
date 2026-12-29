@@ -5,8 +5,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from conftest import NOW, element, feed, promotion, promotions
-from gamedrop.filters import is_current, parse_timestamp, unique_and_sorted
-from gamedrop.stores.epic import is_full_game, parse_offers
+from freeload.filters import is_current, parse_timestamp, unique_and_sorted
+from freeload.stores.epic import is_full_game, parse_offers
 
 
 def titles(*elements, now=NOW):
