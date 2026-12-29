@@ -33,3 +33,12 @@ jobs:
 
       - name: Run the tests
         run: python -m pytest
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Run the web app tests
+        run: node --test
+        working-directory: web

@@ -11,9 +11,10 @@ from freeload import email_sender
 from freeload.config import SMTPConfig
 from freeload.email_sender import (
     EmailError,
+    Mailer,
+    RecipientRefused,
     build_message,
     render_email,
-    send_message,
 )
 from freeload.models import Giveaway
 
@@ -24,7 +25,6 @@ CONFIG = SMTPConfig(
     username="sender@example.com",
     password="test-password",
     sender="sender@example.com",
-    recipients=("player@example.org",),
     security="starttls",
 )
 
@@ -130,7 +130,9 @@ def test_naive_datetimes_are_rejected():
 
 
 def test_message_has_plain_text_and_html_versions():
-    message = build_message(render_email([giveaway()], LONDON), CONFIG)
+    message = build_message(
+        render_email([giveaway()], LONDON), CONFIG, "player@example.org"
+    )
     assert message["From"] == "Freeload <sender@example.com>"
     assert message["To"] == "player@example.org"
     assert message["Message-ID"].endswith("@example.com>")
@@ -139,7 +141,9 @@ def test_message_has_plain_text_and_html_versions():
 
 
 def test_the_logo_travels_inside_the_email():
-    message = build_message(render_email([giveaway()], LONDON), CONFIG)
+    message = build_message(
+        render_email([giveaway()], LONDON), CONFIG, "player@example.org"
+    )
     html, logo = list(message.iter_parts())[1].iter_parts()
     assert "cid:freeload-logo" in html.get_content()
     assert logo["Content-ID"] == "<freeload-logo>"
@@ -181,6 +185,11 @@ class FakeSMTP:
         return {}
 
 
+def send_message(message, config):
+    with Mailer(config) as mailer:
+        mailer.send(message)
+
+
 @pytest.fixture
 def smtp(monkeypatch):
     FakeSMTP.events, FakeSMTP.login_error = [], None
@@ -190,7 +199,9 @@ def smtp(monkeypatch):
 
 
 def message_for(config):
-    return build_message(render_email([giveaway()], LONDON), config)
+    return build_message(
+        render_email([giveaway()], LONDON), config, "player@example.org"
+    )
 
 
 def test_starttls_happens_before_login(smtp):
@@ -228,3 +239,46 @@ def test_connection_failure_is_reported(smtp):
     with pytest.raises(EmailError) as caught:
         send_message(message_for(CONFIG), CONFIG)
     assert "player@example.org" not in str(caught.value)
+
+
+def test_one_connection_serves_every_message(smtp):
+    with Mailer(CONFIG) as mailer:
+        mailer.send(message_for(CONFIG))
+        mailer.send(message_for(CONFIG))
+    assert [event[0] for event in smtp.events] == [
+        "connect",
+        "starttls",
+        "login",
+        "send",
+        "send",
+    ]
+
+
+def test_a_refused_address_does_not_drop_the_connection(smtp, monkeypatch):
+    def refuse(self, message):
+        raise smtplib.SMTPRecipientsRefused({"player@example.org": (550, b"no")})
+
+    monkeypatch.setattr(smtp, "send_message", refuse)
+    with Mailer(CONFIG) as mailer:
+        with pytest.raises(RecipientRefused) as caught:
+            mailer.send(message_for(CONFIG))
+        assert mailer._server is not None
+    assert "player@example.org" not in str(caught.value)
+
+
+def test_alerts_carry_a_working_unsubscribe_link():
+    link = "https://get.example.workers.dev/unsubscribe?token=" + "a" * 64
+    email = render_email(
+        [giveaway()], LONDON, unsubscribe_url=link, privacy_url="https://x.example/privacy"
+    )
+    assert link in email.text and link in email.html
+    message = build_message(email, CONFIG, "player@example.org", link)
+    wire = message.as_bytes()
+    assert f"List-Unsubscribe: <{link}>".encode() in wire
+    assert b"List-Unsubscribe-Post: List-Unsubscribe=One-Click" in wire
+
+
+def test_the_welcome_email_says_so():
+    email = render_email([giveaway()], LONDON, welcome=True)
+    assert email.subject.startswith("Welcome to Freeload")
+    assert "Welcome aboard." in email.html and "Welcome aboard." in email.text

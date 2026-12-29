@@ -21,3 +21,8 @@ preview/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Web app: local secrets and tool output
+.dev.vars
+.wrangler/
+node_modules/

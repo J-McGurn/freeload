@@ -1,0 +1,20 @@
+# Freeload's signup pages. See README.md before deploying.
+# The name is the first part of the address: get.<your-subdomain>.workers.dev
+name = "get"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "freeload"
+database_id = "7829c9a3-2a58-4523-81fc-dd1fd26ff333"
+
+[vars]
+GMAIL_USER = "freeload.alerts@gmail.com"
+# Public: it appears on the signup page.
+TURNSTILE_SITE_KEY = "0x4AAAAAAHIJ9LOFnEIAcn-1"

@@ -33,6 +33,15 @@
     </td>
   </tr>
 
+{% if welcome %}
+  <tr>
+    <td align="center" style="padding:0 0 24px 0;">
+      <h1 style="margin:0 0 8px 0; font-size:23px; line-height:30px; color:#ffffff;">Welcome aboard.</h1>
+      <p style="margin:0; font-size:15px; line-height:23px; color:#c3c6d1;">Here's what's free right now. From here on, we'll only email you when there's something new.</p>
+    </td>
+  </tr>
+{% endif %}
+
 {% for store in stores %}
   <tr>
     <td align="center" style="padding:0 0 20px 0;">
@@ -101,6 +110,9 @@
     <td align="center" style="padding:8px 16px 4px 16px; border-top:1px solid #23233a;">
       <p style="margin:14px 0 4px 0; font-size:13px; line-height:19px; font-weight:700; color:#c3c6d1;">Delivered by {{ app_name }}.</p>
       <p style="margin:0; font-size:12px; line-height:18px; color:#8b8fa3;">Offers can change. Check that the store shows the game as free before you confirm.</p>
+{% if unsubscribe_url %}
+      <p style="margin:10px 0 0 0; font-size:12px; line-height:18px; color:#8b8fa3;"><a href="{{ unsubscribe_url }}" style="color:#ffd23f;">Unsubscribe</a> &middot; <a href="{{ privacy_url }}" style="color:#ffd23f;">Privacy note</a></p>
+{% endif %}
     </td>
   </tr>
 

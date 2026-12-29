@@ -1,7 +1,7 @@
 """Freeload command line entry point.
 
-Exit codes: 0 success (including "nothing free right now"), 1 a store check or
-the email failed, 2 the configuration is missing or invalid.
+Exit codes: 0 success (including "nothing free right now"), 1 a store check, the
+signup site or any email failed, 2 the configuration is missing or invalid.
 """
 
 from __future__ import annotations
@@ -14,16 +14,23 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from freeload.config import AppConfig, ConfigError, load_app_config, load_smtp_config
+from freeload.config import (
+    AppConfig,
+    ConfigError,
+    load_app_config,
+    load_site_config,
+    load_smtp_config,
+)
+from freeload.delivery import deliver, prepare_welcome
 from freeload.email_sender import (
     EmailError,
-    build_message,
+    Mailer,
     format_datetime,
     preview_html,
     render_email,
-    send_message,
 )
 from freeload.filters import unique_and_sorted
+from freeload.site import Site, SiteError
 from freeload.stores import Storefront, StorefrontError
 from freeload.stores.epic import EpicGamesStore
 
@@ -58,6 +65,7 @@ def run(args: argparse.Namespace) -> int:
     # Checked before anything else, so a broken setup fails on every run and not
     # only in a week that happens to have a free game.
     smtp = None if args.dry_run else load_smtp_config()
+    site = None if args.dry_run else Site(load_site_config())
 
     now = datetime.now(timezone.utc)
     giveaways = []
@@ -66,23 +74,28 @@ def run(args: argparse.Namespace) -> int:
         giveaways.extend(store.fetch_giveaways(now))
     giveaways = unique_and_sorted(giveaways)
 
-    if not giveaways:
-        log.info("No verified free games right now. No email was sent.")
-        return 0
+    if giveaways:
+        log.info("Found %d free game(s):", len(giveaways))
+        for game in giveaways:
+            log.info(
+                "  - %s [%s] free until %s - %s",
+                game.title,
+                game.store,
+                format_datetime(game.end, config.timezone),
+                game.claim_url or "no direct link yet",
+            )
+    else:
+        log.info("No verified free games right now.")
 
-    log.info("Found %d free game(s):", len(giveaways))
-    for game in giveaways:
-        log.info(
-            "  - %s [%s] free until %s - %s",
-            game.title,
-            game.store,
-            format_datetime(game.end, config.timezone),
-            game.claim_url or "no direct link yet",
+    if site is None:
+        if not giveaways:
+            return 0
+        rendered = render_email(
+            giveaways,
+            config.timezone,
+            unsubscribe_url="https://example.invalid/unsubscribe",
+            privacy_url="https://example.invalid/privacy",
         )
-
-    rendered = render_email(giveaways, config.timezone)
-
-    if smtp is None:
         args.output_dir.mkdir(parents=True, exist_ok=True)
         (args.output_dir / "email.html").write_text(
             preview_html(rendered), encoding="utf-8"
@@ -93,9 +106,10 @@ def run(args: argparse.Namespace) -> int:
         log.info("Preview written to %s", (args.output_dir / "email.html").resolve())
         return 0
 
-    send_message(build_message(rendered, smtp), smtp)
-    log.info("Email sent to %d recipient(s).", len(smtp.recipients))
-    return 0
+    prepare_welcome(site, giveaways, config.timezone)
+    with Mailer(smtp) as mailer:
+        failed = deliver(site, mailer, giveaways, config.timezone)
+    return 1 if failed else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -115,6 +129,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except StorefrontError as error:
         log.error("Freeload error: %s No email was sent.", error)
+        return 1
+    except SiteError as error:
+        log.error("Freeload signup site error: %s", error)
         return 1
     except EmailError as error:
         log.error("Freeload email error: %s", error)

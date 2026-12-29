@@ -6,11 +6,11 @@ Nothing here knows about any particular storefront.
 from __future__ import annotations
 
 import base64
-import logging
 import smtplib
 import ssl
 from dataclasses import dataclass
 from datetime import datetime
+from email import policy
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid, parseaddr
 from importlib.resources import files
@@ -22,12 +22,11 @@ from jinja2 import Environment, PackageLoader, StrictUndefined, select_autoescap
 from freeload.config import SMTPConfig
 from freeload.models import Giveaway
 
-log = logging.getLogger(__name__)
-
 APP_NAME = "Freeload"
 TAGLINE = "Grab it. Keep it."
 # The logo travels inside the email, so it shows without being hosted anywhere.
 LOGO_CID = "freeload-logo"
+WELCOME_SUBJECT = "Welcome to Freeload: here's what's free now"
 DESCRIPTION_LIMIT = 220
 TIMEOUT_SECONDS = 30
 MICROSOFT_HOSTS = ("outlook.com", "office365.com", "live.com", "hotmail.com")
@@ -43,6 +42,14 @@ _templates = Environment(
 
 class EmailError(Exception):
     """The email could not be sent."""
+
+
+class RecipientRefused(EmailError):
+    """One address was refused."""
+
+
+class LoginError(EmailError):
+    """The login was rejected, so nothing else will send either."""
 
 
 @dataclass(frozen=True)
@@ -82,7 +89,14 @@ def _subject(giveaways: list[Giveaway]) -> str:
     return f"{APP_NAME}: {len(giveaways)} free games on {stores}"
 
 
-def render_email(giveaways: list[Giveaway], zone: ZoneInfo) -> RenderedEmail:
+def render_email(
+    giveaways: list[Giveaway],
+    zone: ZoneInfo,
+    *,
+    welcome: bool = False,
+    unsubscribe_url: str | None = None,
+    privacy_url: str | None = None,
+) -> RenderedEmail:
     """Render one email containing every giveaway, grouped by store."""
     if not giveaways:
         raise ValueError("Refusing to render an email with no games in it.")
@@ -111,8 +125,11 @@ def render_email(giveaways: list[Giveaway], zone: ZoneInfo) -> RenderedEmail:
     context = {
         "app_name": APP_NAME,
         "tagline": TAGLINE,
-        "subject": _subject(giveaways),
+        "subject": WELCOME_SUBJECT if welcome else _subject(giveaways),
         "stores": stores,
+        "welcome": welcome,
+        "unsubscribe_url": unsubscribe_url,
+        "privacy_url": privacy_url,
         "logo_src": f"cid:{LOGO_CID}",
     }
     return RenderedEmail(
@@ -122,16 +139,26 @@ def render_email(giveaways: list[Giveaway], zone: ZoneInfo) -> RenderedEmail:
     )
 
 
-def build_message(rendered: RenderedEmail, config: SMTPConfig) -> EmailMessage:
-    """Build a multipart message with plain-text and HTML versions."""
+def build_message(
+    rendered: RenderedEmail,
+    config: SMTPConfig,
+    to: str,
+    unsubscribe_url: str | None = None,
+) -> EmailMessage:
+    """Build a message for one person, with plain-text and HTML versions."""
     display_name, address = parseaddr(config.sender)
-    message = EmailMessage()
+    # The long line limit keeps the unsubscribe link from being encoded, which
+    # would stop mail apps reading it.
+    message = EmailMessage(policy=policy.default.clone(max_line_length=998))
     message["Subject"] = rendered.subject
     message["From"] = formataddr((display_name or APP_NAME, address))
-    message["To"] = ", ".join(config.recipients)
+    message["To"] = to
     message["Date"] = formatdate()
     # Use the sender's domain so the local machine name is not disclosed.
     message["Message-ID"] = make_msgid(domain=address.rsplit("@", 1)[1])
+    if unsubscribe_url:
+        message["List-Unsubscribe"] = f"<{unsubscribe_url}>"
+        message["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
     message.set_content(rendered.text)
     message.add_alternative(rendered.html, subtype="html")
     message.get_payload()[1].add_related(
@@ -156,51 +183,78 @@ def _login_hint(host: str) -> str:
     return ""
 
 
-def send_message(message: EmailMessage, config: SMTPConfig) -> None:
-    """Send over an encrypted connection with certificate checking.
+class Mailer:
+    """Sends many messages over one encrypted connection.
 
-    There is deliberately no unencrypted option. Error messages never include
-    credentials or addresses, because CI logs can be public.
+    Connecting for every subscriber would look like an attack to the mail
+    provider. There is deliberately no unencrypted option, and error messages
+    never include credentials or addresses, because CI logs can be public.
     """
-    context = ssl.create_default_context()
-    try:
+
+    def __init__(self, config: SMTPConfig) -> None:
+        self.config = config
+        self._server: smtplib.SMTP | None = None
+
+    def __enter__(self) -> Mailer:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        server, self._server = self._server, None
+        if server is not None:
+            try:
+                server.__exit__(None, None, None)
+            except (smtplib.SMTPException, OSError):
+                pass  # The connection is being thrown away anyway.
+
+    def _connect(self) -> smtplib.SMTP:
+        context = ssl.create_default_context()
+        config = self.config
         if config.security == "ssl":
             server = smtplib.SMTP_SSL(
                 config.host, config.port, timeout=TIMEOUT_SECONDS, context=context
             )
         else:
             server = smtplib.SMTP(config.host, config.port, timeout=TIMEOUT_SECONDS)
-        with server:
-            if config.security != "ssl":
-                # Raises if the server cannot encrypt; login never happens.
-                server.starttls(context=context)
-            server.login(config.username, config.password)
-            refused = server.send_message(message)
-    except smtplib.SMTPAuthenticationError as error:
-        raise EmailError(
-            f"The SMTP server rejected the login (code {error.smtp_code}). Check "
-            "SMTP_USERNAME and SMTP_PASSWORD." + _login_hint(config.host)
-        ) from None
-    except smtplib.SMTPRecipientsRefused:
-        raise EmailError(
-            "The SMTP server refused every recipient. Check EMAIL_TO."
-        ) from None
-    except smtplib.SMTPSenderRefused as error:
-        raise EmailError(
-            f"The SMTP server refused the sender (code {error.smtp_code}). Check "
-            "SMTP_FROM."
-        ) from None
-    except ssl.SSLError as error:
-        raise EmailError(
-            f"Could not make a secure connection ({error.reason}). Check SMTP_PORT "
-            "and SMTP_SECURITY: 587 uses starttls, 465 uses ssl."
-        ) from None
-    except (smtplib.SMTPException, OSError, ValueError) as error:
-        # Only the error type: its text could contain addresses or credentials.
-        raise EmailError(
-            f"Could not send the email ({type(error).__name__}). Check SMTP_HOST, "
-            "SMTP_PORT and your provider's settings."
-        ) from None
+        self._server = server
+        if config.security != "ssl":
+            # Raises if the server cannot encrypt; login never happens.
+            server.starttls(context=context)
+        server.login(config.username, config.password)
+        return server
 
-    if refused:
-        log.warning("%d recipient(s) were refused by the server.", len(refused))
+    def send(self, message: EmailMessage) -> None:
+        config = self.config
+        try:
+            server = self._server or self._connect()
+            server.send_message(message)
+        except smtplib.SMTPRecipientsRefused:
+            # This address only: the connection is still good for the others.
+            raise RecipientRefused("The mail server refused an address.") from None
+        except smtplib.SMTPAuthenticationError as error:
+            self.close()
+            raise LoginError(
+                f"The SMTP server rejected the login (code {error.smtp_code}). Check "
+                "SMTP_USERNAME and SMTP_PASSWORD." + _login_hint(config.host)
+            ) from None
+        except smtplib.SMTPSenderRefused as error:
+            self.close()
+            raise EmailError(
+                f"The SMTP server refused the sender (code {error.smtp_code}). Check "
+                "SMTP_FROM."
+            ) from None
+        except ssl.SSLError as error:
+            self.close()
+            raise EmailError(
+                f"Could not make a secure connection ({error.reason}). Check SMTP_PORT "
+                "and SMTP_SECURITY: 587 uses starttls, 465 uses ssl."
+            ) from None
+        except (smtplib.SMTPException, OSError, ValueError) as error:
+            self.close()
+            # Only the error type: its text could contain addresses or credentials.
+            raise EmailError(
+                f"Could not send the email ({type(error).__name__}). Check SMTP_HOST, "
+                "SMTP_PORT and your provider's settings."
+            ) from None

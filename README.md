@@ -1,38 +1,57 @@
+<p align="center"><img src="web/public/logo.png" alt="Freeload's raccoon" width="84"></p>
+
 # Freeload
 
 **Grab it. Keep it.**
 
-Freeload emails you when games are 100% off, with artwork, the offer's end time
-and a link to claim each one. It currently checks the Epic Games Store and runs on
-GitHub Actions, so nothing needs to stay running on your computer.
+Freeload emails you when something new goes free on the Epic Games Store, with
+artwork, the offer's end time and a link to claim it.
+
+**[Sign up](https://get.freeloadalerts.workers.dev)** with your email address.
+There is nothing to install, and you can unsubscribe from any email. New senders
+often land in Junk, so look there for the confirmation.
 
 It is an independent project, not affiliated with or endorsed by Epic Games.
 
-## Set up your own
+## Good to know
 
-1. **Fork** this repository.
-2. In your fork, open **Settings → Secrets and variables → Actions** and add these
-   secrets:
+- A game is listed only if its free promotion is running now and it is a full
+  game, not DLC or a demo. When in doubt, Freeload leaves it out.
+- The Epic data source is unofficial and could change. If it can't be read, the
+  run fails and no email is sent.
+- Signups stop at 300, to stay inside Gmail's daily limit.
 
-   | Secret | Value |
-   | --- | --- |
-   | `SMTP_HOST` | Your mail server, such as `smtp.gmail.com` |
-   | `SMTP_USERNAME` | The account that sends |
-   | `SMTP_PASSWORD` | Its password, app password or API key |
-   | `EMAIL_TO` | Who receives the email (commas separate several) |
+## For developers
 
-3. Open the **Actions** tab, enable workflows, then choose **Freeload → Run
-   workflow** to test it. No email is sent if nothing is free.
+**You don't need anything below to get the emails.** Just
+[sign up](https://get.freeloadalerts.workers.dev). This section is for running
+and working on Freeload.
 
-**Gmail:** turn on 2-Step Verification and use an
-[App Password](https://myaccount.google.com/apppasswords), without spaces.
-**Outlook:** personal Outlook.com and Hotmail accounts can't send, though they can
-receive.
+### How it works
 
-## Optional settings
+| Part | Job |
+| --- | --- |
+| [`web/`](web/README.md), a Cloudflare Worker with a D1 database | Signup, confirmation, unsubscribe and the welcome email |
+| [`src/freeload/`](src/freeload), a Python program on GitHub Actions | Checks for free games each day and emails the list |
+| Gmail | Delivers the email |
 
-Add `SMTP_PORT` (default `587`, or `465`) or `SMTP_FROM` (default: your username)
-as secrets. Add any of these as repository **variables**:
+Each person gets each free promotion once. The subscriber list lives only in the
+database, never in this repository.
+
+### Settings
+
+In **Settings → Secrets and variables → Actions**:
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `SMTP_HOST` | secret | `smtp.gmail.com` |
+| `SMTP_USERNAME` | secret | The account that sends |
+| `SMTP_PASSWORD` | secret | Its app password, without spaces |
+| `SITE_API_KEY` | secret | The same value as the site's `API_KEY` |
+| `SITE_URL` | variable | The site's address, starting `https://` |
+
+Optional: the secrets `SMTP_PORT` (default `587`, or `465`) and `SMTP_FROM`
+(default: the username), and these variables:
 
 | Variable | Default |
 | --- | --- |
@@ -41,84 +60,47 @@ as secrets. Add any of these as repository **variables**:
 | `TIMEZONE` | `Europe/London` |
 | `SMTP_SECURITY` | `auto` (or `starttls`, `ssl`) |
 
-## Schedule
+Deploying the site is described in [web/README.md](web/README.md).
 
-Freeload's timer is set in
-[.github/workflows/freeload.yml](.github/workflows/freeload.yml). The file has two
-timers, one weekly and one daily. A `#` at the start of a line switches that line
-off. To change timer, remove the `#` from the two lines of one and add it to the
-two lines of the other.
+### Schedule
 
-- **Weekly** suits most of the year.
-- **Daily** suits sales with a new game every day. It emails you the same game
-  again for as long as it stays free.
+The timer in [.github/workflows/freeload.yml](.github/workflows/freeload.yml) runs
+every day at 11:15 US Eastern, shortly after Epic's usual changeover.
 
 GitHub's timer can be late. In a public repository, GitHub also switches it off
 after 60 days with no changes to the repository.
 
 <details>
-<summary>Optional: get your email on time</summary>
+<summary>Optional: run on time with cron-job.org</summary>
 
-A free website, [cron-job.org](https://cron-job.org/en/), can start Freeload for
-you instead of GitHub's timer. Skip this if a late email doesn't bother you.
+1. Make a [fine-grained token](https://github.com/settings/personal-access-tokens/new)
+   limited to this repository, with **Actions: Read and write**.
+2. On [cron-job.org](https://cron-job.org/en/), create a job that runs **daily** at
+   11:15, time zone `America/New_York`, with this URL:
 
-**Step 1: Make a token, so cron-job.org is allowed to start Freeload**
+   ```text
+   https://api.github.com/repos/J-McGurn/freeload/actions/workflows/freeload.yml/dispatches
+   ```
 
-1. Open
-   [GitHub's new token page](https://github.com/settings/personal-access-tokens/new)
-   and give the token a name.
-2. Under **Repository access**, choose **Only select repositories** and pick your
-   `freeload` fork.
-3. Under **Permissions**, add **Actions** and set it to **Read and write**.
-4. Click **Generate token** and copy it. GitHub only shows it once.
+3. Under **Advanced**, use the `POST` method with the body `{"ref":"main"}` and
+   these headers:
 
-**Step 2: Create the job on cron-job.org**
+   | Key | Value |
+   | --- | --- |
+   | `Authorization` | `Bearer YOUR-TOKEN` |
+   | `Accept` | `application/vnd.github+json` |
+   | `X-GitHub-Api-Version` | `2026-03-10` |
+   | `Content-Type` | `application/json` |
 
-Sign up and create a cron job that runs every Thursday at 11:15, with the time
-zone `America/New_York`. Epic changes its games at 11:00 there. During sales with
-a new game every day, set it to run daily instead.
+4. Press **Test Run**. `200` or `204` means GitHub accepted it.
+5. Add the repository variable `EXTERNAL_SCHEDULER` with the value `true`, so
+   GitHub's own timer stays off. Delete it if you stop using cron-job.org.
 
-For the URL, replace `YOUR-USERNAME` with your GitHub username:
-
-```text
-https://api.github.com/repos/YOUR-USERNAME/freeload/actions/workflows/freeload.yml/dispatches
-```
-
-Under **Advanced**, set the request method to `POST` and the request body to
-`{"ref":"main"}`. Then add these four headers, replacing `YOUR-TOKEN` with the
-token you copied:
-
-| Key | Value |
-| --- | --- |
-| `Authorization` | `Bearer YOUR-TOKEN` |
-| `Accept` | `application/vnd.github+json` |
-| `X-GitHub-Api-Version` | `2026-03-10` |
-| `Content-Type` | `application/json` |
-
-**Step 3: Test it**
-
-Click **Test Run**. The number `200` means it worked. If a game is free, you'll
-get an email.
-
-**Step 4: Switch off GitHub's timer**
-
-Otherwise GitHub and cron-job.org both start Freeload, and you get every email
-twice.
-
-1. In your fork, open **Settings → Secrets and variables → Actions**.
-2. Click the **Variables** tab, then **New repository variable**.
-3. For the name, type `EXTERNAL_SCHEDULER`. For the value, type `true`.
-4. Click **Add variable**.
-
-If you stop using cron-job.org, delete this variable, or Freeload will no longer
-run by itself.
-
-Your token has an expiry date. After it, emails stop until you make a new token
-and put it into cron-job.org.
+The token expires. When it does, emails stop until you replace it.
 
 </details>
 
-## Run it on your computer
+### Run it on your computer
 
 Needs [Python 3.11 or newer](https://www.python.org/downloads/). In PowerShell:
 
@@ -130,30 +112,32 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
-Preview the email in the `preview` folder without sending it:
+Preview the email in the `preview` folder without sending anything:
 
 ```powershell
 .\.venv\Scripts\python.exe -m freeload --dry-run
 ```
 
-To send for real, copy `.env.example` to `.env`, fill it in and run the same
-command without `--dry-run`.
+Sending for real also needs a deployed [signup site](web/README.md). Copy
+`.env.example` to `.env`, fill it in and run the same command without
+`--dry-run`.
 
-## Good to know
+**Careful:** this emails every subscriber on the site who is due.
 
-- A game is listed only if its free promotion is running now and it is a full
-  game, not DLC or a demo. When in doubt, Freeload leaves it out.
-- The Epic data source is unofficial and could change. If it can't be read, the
-  run fails and no email is sent.
-- Freeload keeps no history, so each run emails everything free at that moment.
-
-## Contributing
+### Contributing
 
 Branch from `develop` and open a pull request back into `develop`. Releases go
 from `develop` to `main` through another pull request. Tests must pass:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest
+```
+
+The web app needs [Node.js 22.13 or newer](https://nodejs.org/). From the `web`
+folder:
+
+```powershell
+node --test
 ```
 
 To add a store, create a class in `src/freeload/stores/` with a
