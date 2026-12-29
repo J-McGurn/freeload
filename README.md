@@ -13,7 +13,21 @@ often land in Junk, so look there for the confirmation.
 
 It is an independent project, not affiliated with or endorsed by Epic Games.
 
-## How it works
+## Good to know
+
+- A game is listed only if its free promotion is running now and it is a full
+  game, not DLC or a demo. When in doubt, Freeload leaves it out.
+- The Epic data source is unofficial and could change. If it can't be read, the
+  run fails and no email is sent.
+- Signups stop at 300, to stay inside Gmail's daily limit.
+
+## For developers
+
+**You don't need anything below to get the emails.** Just
+[sign up](https://get.freeloadalerts.workers.dev). This section is for running
+and working on Freeload.
+
+### How it works
 
 | Part | Job |
 | --- | --- |
@@ -24,9 +38,7 @@ It is an independent project, not affiliated with or endorsed by Epic Games.
 Each person gets each free promotion once. The subscriber list lives only in the
 database, never in this repository.
 
-The rest of this page is for whoever runs Freeload.
-
-## Settings
+### Settings
 
 In **Settings → Secrets and variables → Actions**:
 
@@ -50,7 +62,7 @@ Optional: the secrets `SMTP_PORT` (default `587`, or `465`) and `SMTP_FROM`
 
 Deploying the site is described in [web/README.md](web/README.md).
 
-## Schedule
+### Schedule
 
 The timer in [.github/workflows/freeload.yml](.github/workflows/freeload.yml) runs
 every day at 11:15 US Eastern, shortly after Epic's usual changeover.
@@ -88,7 +100,7 @@ The token expires. When it does, emails stop until you replace it.
 
 </details>
 
-## Run it on your computer
+### Run it on your computer
 
 Needs [Python 3.11 or newer](https://www.python.org/downloads/). In PowerShell:
 
@@ -106,18 +118,13 @@ Preview the email in the `preview` folder without sending anything:
 .\.venv\Scripts\python.exe -m freeload --dry-run
 ```
 
-To send for real, copy `.env.example` to `.env`, fill it in and run the same
-command without `--dry-run`. This emails everyone on the site's list who is due.
+Sending for real also needs a deployed [signup site](web/README.md). Copy
+`.env.example` to `.env`, fill it in and run the same command without
+`--dry-run`.
 
-## Good to know
+**Careful:** this emails every subscriber on the site who is due.
 
-- A game is listed only if its free promotion is running now and it is a full
-  game, not DLC or a demo. When in doubt, Freeload leaves it out.
-- The Epic data source is unofficial and could change. If it can't be read, the
-  run fails and no email is sent.
-- Signups stop at 300, to stay inside Gmail's daily limit.
-
-## Contributing
+### Contributing
 
 Branch from `develop` and open a pull request back into `develop`. Releases go
 from `develop` to `main` through another pull request. Tests must pass:
