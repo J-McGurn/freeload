@@ -1,8 +1,8 @@
-# GameDrop
+# Freeload
 
-**Never miss a free game.**
+**Grab it. Keep it.**
 
-GameDrop emails you when games are 100% off, with artwork, the offer's end time
+Freeload emails you when games are 100% off, with artwork, the offer's end time
 and a link to claim each one. It currently checks the Epic Games Store and runs on
 GitHub Actions, so nothing needs to stay running on your computer.
 
@@ -21,7 +21,7 @@ It is an independent project, not affiliated with or endorsed by Epic Games.
    | `SMTP_PASSWORD` | Its password, app password or API key |
    | `EMAIL_TO` | Who receives the email (commas separate several) |
 
-3. Open the **Actions** tab, enable workflows, then choose **GameDrop → Run
+3. Open the **Actions** tab, enable workflows, then choose **Freeload → Run
    workflow** to test it. No email is sent if nothing is free.
 
 **Gmail:** turn on 2-Step Verification and use an
@@ -43,8 +43,8 @@ as secrets. Add any of these as repository **variables**:
 
 ## Schedule
 
-GameDrop's timer is set in
-[.github/workflows/gamedrop.yml](.github/workflows/gamedrop.yml). The file has two
+Freeload's timer is set in
+[.github/workflows/freeload.yml](.github/workflows/freeload.yml). The file has two
 timers, one weekly and one daily. A `#` at the start of a line switches that line
 off. To change timer, remove the `#` from the two lines of one and add it to the
 two lines of the other.
@@ -59,16 +59,16 @@ after 60 days with no changes to the repository.
 <details>
 <summary>Optional: get your email on time</summary>
 
-A free website, [cron-job.org](https://cron-job.org/en/), can start GameDrop for
+A free website, [cron-job.org](https://cron-job.org/en/), can start Freeload for
 you instead of GitHub's timer. Skip this if a late email doesn't bother you.
 
-**Step 1: Make a token, so cron-job.org is allowed to start GameDrop**
+**Step 1: Make a token, so cron-job.org is allowed to start Freeload**
 
 1. Open
    [GitHub's new token page](https://github.com/settings/personal-access-tokens/new)
    and give the token a name.
 2. Under **Repository access**, choose **Only select repositories** and pick your
-   `gamedrop` fork.
+   `freeload` fork.
 3. Under **Permissions**, add **Actions** and set it to **Read and write**.
 4. Click **Generate token** and copy it. GitHub only shows it once.
 
@@ -81,7 +81,7 @@ a new game every day, set it to run daily instead.
 For the URL, replace `YOUR-USERNAME` with your GitHub username:
 
 ```text
-https://api.github.com/repos/YOUR-USERNAME/gamedrop/actions/workflows/gamedrop.yml/dispatches
+https://api.github.com/repos/YOUR-USERNAME/freeload/actions/workflows/freeload.yml/dispatches
 ```
 
 Under **Advanced**, set the request method to `POST` and the request body to
@@ -102,7 +102,7 @@ get an email.
 
 **Step 4: Switch off GitHub's timer**
 
-Otherwise GitHub and cron-job.org both start GameDrop, and you get every email
+Otherwise GitHub and cron-job.org both start Freeload, and you get every email
 twice.
 
 1. In your fork, open **Settings → Secrets and variables → Actions**.
@@ -110,7 +110,7 @@ twice.
 3. For the name, type `EXTERNAL_SCHEDULER`. For the value, type `true`.
 4. Click **Add variable**.
 
-If you stop using cron-job.org, delete this variable, or GameDrop will no longer
+If you stop using cron-job.org, delete this variable, or Freeload will no longer
 run by itself.
 
 Your token has an expiry date. After it, emails stop until you make a new token
@@ -133,7 +133,7 @@ py -m venv .venv
 Preview the email in the `preview` folder without sending it:
 
 ```powershell
-.\.venv\Scripts\python.exe -m gamedrop --dry-run
+.\.venv\Scripts\python.exe -m freeload --dry-run
 ```
 
 To send for real, copy `.env.example` to `.env`, fill it in and run the same
@@ -142,10 +142,10 @@ command without `--dry-run`.
 ## Good to know
 
 - A game is listed only if its free promotion is running now and it is a full
-  game, not DLC or a demo. When in doubt, GameDrop leaves it out.
+  game, not DLC or a demo. When in doubt, Freeload leaves it out.
 - The Epic data source is unofficial and could change. If it can't be read, the
   run fails and no email is sent.
-- GameDrop keeps no history, so each run emails everything free at that moment.
+- Freeload keeps no history, so each run emails everything free at that moment.
 
 ## Contributing
 
@@ -156,9 +156,9 @@ from `develop` to `main` through another pull request. Tests must pass:
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-To add a store, create a class in `src/gamedrop/stores/` with a
+To add a store, create a class in `src/freeload/stores/` with a
 `fetch_giveaways(now)` method, and register it in `build_stores` in
-`src/gamedrop/main.py`.
+`src/freeload/main.py`.
 
 ## License
 

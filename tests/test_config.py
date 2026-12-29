@@ -1,6 +1,6 @@
 import pytest
 
-from gamedrop.config import ConfigError, load_app_config, load_smtp_config
+from freeload.config import ConfigError, load_app_config, load_smtp_config
 
 ENV = {
     "SMTP_HOST": "smtp.example.com",

@@ -3,9 +3,9 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "gamedrop"
-version = "1.0.0"
-description = "GameDrop automatically discovers games available for 100% off on digital storefronts and sends notifications so you never miss a giveaway."
+name = "freeload"
+version = "1.1.0"
+description = "Freeload automatically discovers games available for 100% off on digital storefronts and sends notifications so you never miss a giveaway."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -21,13 +21,13 @@ dependencies = [
 dev = ["pytest>=8"]
 
 [project.scripts]
-gamedrop = "gamedrop.main:main"
+freeload = "freeload.main:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-gamedrop = ["templates/*"]
+freeload = ["templates/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
