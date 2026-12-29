@@ -1,5 +1,10 @@
 {{ app_name | upper }} - {{ tagline }}
 
+{% if welcome %}
+Welcome aboard. Here's what's free right now. From here on, we'll only email
+you when there's something new.
+
+{% endif %}
 {% for store in stores %}
 {{ store.name }} - Free Games Available!
 
@@ -22,3 +27,8 @@
 --
 Delivered by {{ app_name }}.
 Offers can change. Check that the store shows the game as free before you confirm.
+{% if unsubscribe_url %}
+
+Unsubscribe: {{ unsubscribe_url }}
+Privacy note: {{ privacy_url }}
+{% endif %}

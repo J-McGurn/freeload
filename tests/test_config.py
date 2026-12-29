@@ -1,12 +1,16 @@
 import pytest
 
-from freeload.config import ConfigError, load_app_config, load_smtp_config
+from freeload.config import (
+    ConfigError,
+    load_app_config,
+    load_site_config,
+    load_smtp_config,
+)
 
 ENV = {
     "SMTP_HOST": "smtp.example.com",
     "SMTP_USERNAME": "sender@example.com",
     "SMTP_PASSWORD": "test-password",
-    "EMAIL_TO": "player@example.org",
 }
 
 
@@ -19,9 +23,25 @@ def test_defaults_apply_to_unset_and_empty_values():
     assert smtp.sender == "sender@example.com"
 
 
-def test_recipient_can_differ_from_sender_and_there_can_be_several():
-    smtp = load_smtp_config({**ENV, "EMAIL_TO": "a@example.org, b@example.org"})
-    assert smtp.recipients == ("a@example.org", "b@example.org")
+SITE = {"SITE_URL": "https://get.example.workers.dev/", "SITE_API_KEY": "test-key"}
+
+
+def test_the_site_address_is_tidied_and_the_key_stays_out_of_the_repr():
+    site = load_site_config(SITE)
+    assert site.url == "https://get.example.workers.dev"
+    assert "test-key" not in repr(site)
+    assert load_site_config({**SITE, "SITE_URL": "http://127.0.0.1:8787"}).url
+
+
+@pytest.mark.parametrize("url", ["http://example.com", "example.com", "ftp://x"])
+def test_the_site_must_be_encrypted(url):
+    with pytest.raises(ConfigError):
+        load_site_config({**SITE, "SITE_URL": url})
+
+
+def test_a_missing_site_setting_is_named():
+    with pytest.raises(ConfigError, match="SITE_URL, SITE_API_KEY"):
+        load_site_config({})
 
 
 def test_port_465_uses_implicit_tls():
@@ -42,7 +62,6 @@ def test_every_missing_setting_is_named():
         {"SMTP_PORT": "70000"},
         {"SMTP_SECURITY": "none"},
         {"SMTP_USERNAME": "apikey"},  # not an address and no SMTP_FROM
-        {"EMAIL_TO": "not-an-address"},
     ],
 )
 def test_invalid_email_settings_are_rejected(changes):
