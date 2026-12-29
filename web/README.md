@@ -26,7 +26,7 @@ Then, using wrangler 4.172.1 (newer releases need Node.js 22.19):
     npx wrangler@4.172.1 d1 execute freeload --local --file schema.sql
     npx wrangler@4.172.1 dev
 
-## Deploy (not before 2.0 is ready)
+## Deploy
 
 1. `npx wrangler@4.172.1 d1 create freeload`, and put the id in `wrangler.toml`.
 2. `npx wrangler@4.172.1 d1 execute freeload --remote --file schema.sql`
@@ -43,6 +43,7 @@ In the GitHub repository, under Actions settings:
 
 - secret `SITE_API_KEY`: the same value as the site's `API_KEY`
 - variable `SITE_URL`: the site's address, starting `https://`
-- delete the `EMAIL_TO` secret, then sign up on the site like anyone else
+
+Whoever runs it signs up on the site like anyone else.
 
 Set any external scheduler to run **daily**. Each game is sent only once.
