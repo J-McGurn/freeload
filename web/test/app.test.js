@@ -99,6 +99,34 @@ test("pages carry protective headers, and unknown links are handled", async () =
   assert.doesNotMatch(privacy, /Your choices/);
 });
 
+test("every page has the navbar, so there is always a way back", async () => {
+  const app = setup();
+  await app.signUp();
+  const [{ token }] = app.people();
+  const pages = [
+    await app.signUp("b@example.com"),
+    await app.call("/privacy"),
+    await app.call(`/confirm?token=${token}`),
+    await app.call(`/confirm?token=${token}`, { method: "POST" }),
+    await app.call(`/unsubscribe?token=${token}`),
+    await app.call(`/unsubscribe?token=${token}`, { method: "POST" }),
+    await app.call("/confirm?token=nonsense"),
+    await app.call("/nowhere"),
+  ];
+  for (const { body } of pages) {
+    assert.match(body, /<a class="brand" href="\/">/);
+    assert.match(body, /href="\/#faq"/);
+    assert.match(body, /<a class="subscribe" href="\/#signup">Subscribe</);
+    assert.match(body, /<script src="\/theme\.js"><\/script>/);
+    assert.match(body, /<button class="theme" type="button"/);
+  }
+  const home = await app.call("/");
+  assert.match(home.body, /<a class="subscribe" href="#signup">/);
+  assert.match(home.body, /<input [^>]*id="signup"/);
+  const policy = home.headers.get("Content-Security-Policy");
+  assert.match(policy, /script-src 'self' /);
+});
+
 function fakeSmtp(rejectAt) {
   const sent = [];
   let push;

@@ -12,6 +12,7 @@ from freeload.email_sender import (
     Mailer,
     RecipientRefused,
     build_message,
+    format_datetime,
     render_email,
 )
 from freeload.models import Giveaway
@@ -30,9 +31,25 @@ def offer_key(game: Giveaway) -> str:
     return f"{game.store}:{game.offer_id}:{game.start.isoformat()}"
 
 
+def _offer(game: Giveaway, zone: ZoneInfo) -> dict:
+    """What the site needs to know about a promotion, including to show it."""
+    return {
+        "key": offer_key(game),
+        "ends": game.end.isoformat(),
+        "ends_text": format_datetime(game.end, zone),
+        "store": game.store,
+        "title": game.title,
+        "claim_url": game.claim_url,
+        "store_url": game.store_url,
+        "image_url": game.image_url,
+        "portrait": game.image_is_portrait,
+        "original_price": game.original_price,
+    }
+
+
 def prepare_welcome(site: Site, giveaways: list[Giveaway], zone: ZoneInfo) -> None:
-    """Give the site the email for someone who signs up before the next run."""
-    offers = [{"key": offer_key(g), "ends": g.end.isoformat()} for g in giveaways]
+    """Give the site the homepage's games, and the email for new signups."""
+    offers = [_offer(g, zone) for g in giveaways]
     if not giveaways:
         site.save_latest(offers, "-", "-", "-")
         return

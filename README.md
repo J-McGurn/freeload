@@ -31,7 +31,7 @@ and working on Freeload.
 
 | Part | Job |
 | --- | --- |
-| [`web/`](web/README.md), a Cloudflare Worker with a D1 database | Signup, confirmation, unsubscribe and the welcome email |
+| [`web/`](web/README.md), a Cloudflare Worker with a D1 database | Homepage, signup, confirmation, unsubscribe and the welcome email |
 | [`src/freeload/`](src/freeload), a Python program on GitHub Actions | Checks for free games each day and emails the list |
 | Gmail | Delivers the email |
 
