@@ -10,7 +10,8 @@ import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from email.utils import getaddresses, parseaddr
+from email.utils import parseaddr
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 DEFAULT_LOCALE = "en-GB"
@@ -38,8 +39,13 @@ class SMTPConfig:
     username: str
     password: str = field(repr=False)
     sender: str
-    recipients: tuple[str, ...]
     security: str  # "starttls" or "ssl"
+
+
+@dataclass(frozen=True)
+class SiteConfig:
+    url: str  # no trailing slash
+    api_key: str = field(repr=False)
 
 
 def _get(env: Mapping[str, str], name: str, default: str = "") -> str:
@@ -78,7 +84,7 @@ def load_smtp_config(env: Mapping[str, str] | None = None) -> SMTPConfig:
 
     missing = [
         name
-        for name in ("SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD", "EMAIL_TO")
+        for name in ("SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD")
         if not _get(env, name)
     ]
     if missing:
@@ -106,15 +112,6 @@ def load_smtp_config(env: Mapping[str, str] | None = None) -> SMTPConfig:
             "SMTP_USERNAME is not one."
         )
 
-    recipients = tuple(
-        address
-        for _, address in getaddresses([_get(env, "EMAIL_TO").replace(";", ",")])
-        if address
-    )
-    if not recipients or not all(_is_address(item) for item in recipients):
-        # The value is not echoed: CI logs can be public.
-        raise ConfigError("EMAIL_TO must be one or more comma-separated addresses.")
-
     return SMTPConfig(
         host=_get(env, "SMTP_HOST"),
         port=port,
@@ -122,6 +119,25 @@ def load_smtp_config(env: Mapping[str, str] | None = None) -> SMTPConfig:
         # Only newlines are removed; spaces can be part of a password.
         password=env["SMTP_PASSWORD"].strip("\r\n"),
         sender=sender,
-        recipients=recipients,
         security=security,
     )
+
+
+def load_site_config(env: Mapping[str, str] | None = None) -> SiteConfig:
+    env = os.environ if env is None else env
+
+    missing = [name for name in ("SITE_URL", "SITE_API_KEY") if not _get(env, name)]
+    if missing:
+        raise ConfigError(
+            "Missing signup site configuration: " + ", ".join(missing) + ". Set "
+            "these in your .env file, or in GitHub Actions."
+        )
+
+    url = _get(env, "SITE_URL").rstrip("/")
+    parts = urlsplit(url)
+    # The key and the subscribers' addresses must never travel unencrypted.
+    local = parts.scheme == "http" and parts.hostname in ("localhost", "127.0.0.1")
+    if not (parts.hostname and (parts.scheme == "https" or local)):
+        raise ConfigError("SITE_URL must start with https://")
+
+    return SiteConfig(url=url, api_key=_get(env, "SITE_API_KEY"))

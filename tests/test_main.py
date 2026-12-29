@@ -15,7 +15,8 @@ SETTINGS = (
     "SMTP_PASSWORD",
     "SMTP_FROM",
     "SMTP_SECURITY",
-    "EMAIL_TO",
+    "SITE_URL",
+    "SITE_API_KEY",
     "EPIC_LOCALE",
     "EPIC_COUNTRY",
     "TIMEZONE",
@@ -32,16 +33,21 @@ def clean_environment(monkeypatch, tmp_path):
 
 @pytest.fixture
 def sent(monkeypatch):
-    messages = []
-    monkeypatch.setattr(app, "send_message", lambda m, c: messages.append(m))
-    return messages
+    """Record what would be sent to the list, without a site or mail server."""
+    runs = []
+    monkeypatch.setattr(app, "prepare_welcome", lambda site, games, zone: None)
+    monkeypatch.setattr(
+        app, "deliver", lambda site, mailer, games, zone: runs.append(games) or 0
+    )
+    return runs
 
 
 def configure_email(monkeypatch):
     monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
     monkeypatch.setenv("SMTP_USERNAME", "sender@example.com")
     monkeypatch.setenv("SMTP_PASSWORD", "test-password")
-    monkeypatch.setenv("EMAIL_TO", "player@example.org")
+    monkeypatch.setenv("SITE_URL", "https://get.example.workers.dev")
+    monkeypatch.setenv("SITE_API_KEY", "test-key")
 
 
 def use_store(monkeypatch, result):
@@ -76,18 +82,25 @@ def test_dry_run_writes_a_preview_and_sends_nothing(monkeypatch, sent, tmp_path)
     assert sent == []
 
 
-def test_normal_run_sends_one_email(monkeypatch, sent):
+def test_normal_run_delivers_to_the_list(monkeypatch, sent):
     configure_email(monkeypatch)
     use_store(monkeypatch, [one_game()])
     assert app.main([]) == 0
     assert len(sent) == 1
 
 
-def test_no_free_games_sends_nothing(monkeypatch, sent):
+def test_any_failed_email_fails_the_run(monkeypatch, sent):
+    configure_email(monkeypatch)
+    use_store(monkeypatch, [one_game()])
+    monkeypatch.setattr(app, "deliver", lambda *args: 2)
+    assert app.main([]) == 1
+
+
+def test_no_free_games_still_reports_in(monkeypatch, sent):
     configure_email(monkeypatch)
     use_store(monkeypatch, [])
     assert app.main([]) == 0
-    assert sent == []
+    assert sent == [[]]
 
 
 def test_store_failure_exits_with_an_error_and_sends_nothing(
@@ -109,7 +122,8 @@ def test_missing_configuration_fails_before_checking_any_store(monkeypatch, sent
 def test_settings_are_read_from_a_dotenv_file(monkeypatch, sent, tmp_path):
     (tmp_path / ".env").write_text(
         "SMTP_HOST=smtp.example.com\nSMTP_USERNAME=sender@example.com\n"
-        "SMTP_PASSWORD=test-password\nEMAIL_TO=player@example.org\n",
+        "SMTP_PASSWORD=test-password\nSITE_URL=https://get.example.workers.dev\n"
+        "SITE_API_KEY=test-key\n",
         encoding="utf-8",
     )
     use_store(monkeypatch, [one_game()])

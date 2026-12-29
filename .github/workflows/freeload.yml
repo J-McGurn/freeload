@@ -2,18 +2,11 @@ name: Freeload
 
 on:
   schedule:
-    # Fields: minute hour day-of-month month day-of-week.
-    # Keep exactly one of the two schedules below active. Both run at 11:15 US
-    # Eastern, shortly after Epic's usual 11:00 changeover. Naming the time zone
-    # means clock changes are followed automatically.
-    #
-    # Weekly (Thursday), for Epic's normal weekly giveaway:
-    - cron: "15 11 * * 4"
+    # Daily at 11:15 US Eastern, shortly after Epic's usual 11:00 changeover.
+    # Naming the time zone means clock changes are followed automatically. Each
+    # game is emailed once, so running every day never repeats it.
+    - cron: "15 11 * * *"
       timezone: "America/New_York"
-    # Daily, for seasonal sales with a new free game every day. Freeload keeps
-    # no history, so a game that stays free is emailed again each day.
-    # - cron: "15 11 * * *"
-    #   timezone: "America/New_York"
   workflow_dispatch:
 
 permissions:
@@ -56,7 +49,8 @@ jobs:
           SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           SMTP_FROM: ${{ secrets.SMTP_FROM }}
-          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          SITE_API_KEY: ${{ secrets.SITE_API_KEY }}
+          SITE_URL: ${{ vars.SITE_URL }}
           # Optional repository *variables*; the defaults apply when unset.
           SMTP_SECURITY: ${{ vars.SMTP_SECURITY }}
           EPIC_LOCALE: ${{ vars.EPIC_LOCALE }}
