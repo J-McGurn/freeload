@@ -36,6 +36,7 @@ def sent(monkeypatch):
     """Record what would be sent to the list, without a site or mail server."""
     runs = []
     monkeypatch.setattr(app, "prepare_welcome", lambda site, games, zone: None)
+    monkeypatch.setattr(app, "update_free_games", lambda site, config, now: True)
     monkeypatch.setattr(
         app, "deliver", lambda site, mailer, games, zone: runs.append(games) or 0
     )
@@ -135,3 +136,18 @@ def test_settings_are_read_from_a_dotenv_file(monkeypatch, sent, tmp_path):
         for name in SETTINGS:
             os.environ.pop(name, None)
     assert len(sent) == 1
+
+
+def test_a_broken_free_to_play_list_fails_the_run_but_not_the_alerts(monkeypatch):
+    configure_email(monkeypatch)
+    use_store(monkeypatch, [one_game()])
+    delivered = []
+    monkeypatch.setattr(app, "prepare_welcome", lambda *args: None)
+    monkeypatch.setattr(app, "deliver", lambda *args: delivered.append(1) or 0)
+
+    def down(*args):
+        raise StorefrontError("Search is down.")
+
+    monkeypatch.setattr(app, "fetch_free_games", down)
+    assert app.main([]) == 1
+    assert delivered == [1]

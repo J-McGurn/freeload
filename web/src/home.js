@@ -1,4 +1,4 @@
-// The homepage and the privacy note.
+// The homepage, the See all page and the privacy note.
 import { CONTACT, escapeHtml, layout } from "./layout.js";
 
 // Store data is untrusted: only https links are used.
@@ -38,6 +38,32 @@ function card(game) {
 </article>`;
 }
 
+// Epic's image server can shrink artwork, which is often huge.
+const thumbnail = (url) =>
+  /^https:\/\/[a-z0-9.-]+\.epicgames\.com\//.test(url)
+    ? `${url}${url.includes("?") ? "&" : "?"}resize=1&w=480&h=270&quality=medium`
+    : url;
+
+function tile(game) {
+  const image = secure(game.image);
+  return `<a href="${escapeHtml(secure(game.url) ?? "/free-to-play")}" target="_blank" rel="noopener">${
+    image ? `<img src="${escapeHtml(thumbnail(image))}" alt="" loading="lazy">` : ""
+  }<span>${escapeHtml(game.title)}</span></a>`;
+}
+
+// Left out until the daily run has sent a list.
+function playSection(play) {
+  if (!play) return "";
+  return `<section id="play">
+  <div class="wrap">
+    <h2>Free to play</h2>
+    <p class="intro">Free to download any time. Some sell extras in the game.</p>
+    <div class="f2p">${play.games.map(tile).join("\n")}</div>
+    <a class="button see-all" href="/free-to-play">See all ${Number(play.count)} games</a>
+  </div>
+</section>`;
+}
+
 // games is null when the site can't say what's free, so it says nothing.
 function freeSection(games, full) {
   if (!games) return "";
@@ -72,7 +98,7 @@ const FAQS = `<section id="faq">
   </div>
 </section>`;
 
-export function homePage({ siteKey, error = "", full = false, games = null }) {
+export function homePage({ siteKey, error = "", full = false, games = null, play = null }) {
   return layout({
     title: "Free games by email",
     description: "Freeload emails you when something new goes free on the Epic Games Store.",
@@ -87,8 +113,44 @@ export function homePage({ siteKey, error = "", full = false, games = null }) {
   ${signupBox({ siteKey, error, full })}
 </header>
 ${freeSection(games, full)}
+${playSection(play)}
 ${HOW}
 ${FAQS}`,
+  });
+}
+
+// A dropdown of tick boxes; the script fills it from the games.
+const dropdown = (key, label) => `<details class="drop" data-key="${key}" data-label="${label}">
+      <summary>${label}</summary>
+      <div class="panel">
+        <input class="search find" type="search" placeholder="Search ${label.toLowerCase()}s" aria-label="Search ${label.toLowerCase()}s" hidden>
+        <div class="options"></div>
+      </div>
+    </details>`;
+
+/** games is the list as JSON already made safe for a <script> block, or null. */
+export function freePage({ games }) {
+  const browser = `<noscript><p class="count">Turn on JavaScript to browse the games.</p></noscript>
+  <input class="search" type="search" placeholder="Search games" aria-label="Search games">
+  <div class="filters">
+    <select class="sort" aria-label="Sort order"><option value="az">A to Z</option><option value="za">Z to A</option></select>
+    ${dropdown("genres", "Genre")}
+    ${dropdown("modes", "Player mode")}
+    <button type="button" class="clear" hidden>Clear filters</button>
+  </div>
+  <p class="count" aria-live="polite"></p>
+  <div class="f2p"></div>
+  <button type="button" class="more" hidden>Show more</button>
+  <script type="application/json" id="games">${games}</script>`;
+  return layout({
+    title: "Free to play games",
+    description: "Every free game out now on the Epic Games Store.",
+    head: '\n<script src="/free-games.js" defer></script>',
+    content: `<div class="wrap all">
+  <h1>Free to play</h1>
+  <p class="intro">Every free game out now on the Epic Games Store. Some sell extras in the game.</p>
+  ${games ? browser : '<p class="intro">The list isn\'t ready yet. Please check back soon.</p>'}
+</div>`,
   });
 }
 
@@ -106,7 +168,7 @@ export const privacyPage = () =>
 <h2>Who handles it</h2>
 <p>Cloudflare stores the list and runs the bot check. Gmail delivers the emails.</p>
 <h2>Game artwork</h2>
-<p>The homepage and emails load pictures from Epic Games' servers, so Epic can see your IP address when they load.</p>
+<p>The website and emails load pictures from Epic Games' servers, so Epic can see your IP address when they load.</p>
 <h2>Light and dark mode</h2>
 <p>If you switch, your choice is saved in your own browser and isn't sent to us.</p>
 <h2>How long</h2>
