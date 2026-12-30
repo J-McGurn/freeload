@@ -60,6 +60,24 @@ export async function freeNow(db, now) {
   return games.length ? games : null;
 }
 
+export async function saveUpcoming(db, games) {
+  await db
+    .prepare("INSERT OR REPLACE INTO upcoming_games (id, games) VALUES (1, ?)")
+    .bind(JSON.stringify(games))
+    .run();
+}
+
+/** The announced games that haven't started yet. An extra: [] if unreadable. */
+export async function comingSoon(db, now) {
+  try {
+    const row = await db.prepare("SELECT games FROM upcoming_games WHERE id = 1").first();
+    return row ? JSON.parse(row.games).filter((g) => Date.parse(g.starts) > now) : [];
+  } catch (error) {
+    console.error("Coming soon unavailable:", error.message);
+    return [];
+  }
+}
+
 /**
  * The welcome email for someone who has just confirmed, or null if there is none
  * to send. Anyone skipped here gets the games in the next daily run instead.

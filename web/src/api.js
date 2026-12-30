@@ -40,6 +40,10 @@ export async function api(request, env, now) {
     await delivery.saveLatest(env.DB, body);
     return json({ ok: true });
   }
+  if (path === "/api/upcoming" && isList(body?.games, (g) => key(g?.title) && isText(g?.starts, 40))) {
+    await delivery.saveUpcoming(env.DB, body.games);
+    return json({ ok: true });
+  }
   if (
     path === "/api/free-games" &&
     Array.isArray(body?.games) && body.games.length <= MAX_FREE_GAMES &&

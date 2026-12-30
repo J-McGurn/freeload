@@ -28,6 +28,12 @@ CREATE TABLE IF NOT EXISTS latest_email (
   text    TEXT NOT NULL
 );
 
+-- The games announced as free soon, replaced by each daily run.
+CREATE TABLE IF NOT EXISTS upcoming_games (
+  id    INTEGER PRIMARY KEY CHECK (id = 1),
+  games TEXT NOT NULL
+);
+
 -- The free-to-play list for the website, replaced by each daily run.
 CREATE TABLE IF NOT EXISTS free_games (
   id    INTEGER PRIMARY KEY CHECK (id = 1),

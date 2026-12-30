@@ -21,7 +21,7 @@ from freeload.config import (
     load_site_config,
     load_smtp_config,
 )
-from freeload.delivery import deliver, prepare_welcome
+from freeload.delivery import deliver, prepare_welcome, publish_upcoming
 from freeload.email_sender import (
     EmailError,
     Mailer,
@@ -56,6 +56,21 @@ def update_free_games(site: Site, config: AppConfig, now: datetime) -> bool:
     return True
 
 
+def update_upcoming(
+    site: Site, stores: list[Storefront], config: AppConfig, now: datetime
+) -> bool:
+    """Refresh the website's coming-soon games. The alerts do not depend on it."""
+    try:
+        games = [game for store in stores for game in store.fetch_upcoming(now)]
+        publish_upcoming(site, games, config.timezone)
+    except (StorefrontError, SiteError) as error:
+        # The website drops each game it has once that game's start has passed.
+        log.error("The coming-soon games were not updated: %s", error)
+        return False
+    log.info("Coming soon updated: %d game(s).", len(games))
+    return True
+
+
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="freeload", description="Freeload - grab it, keep it."
@@ -83,7 +98,8 @@ def run(args: argparse.Namespace) -> int:
 
     now = datetime.now(timezone.utc)
     giveaways = []
-    for store in build_stores(config):
+    stores = build_stores(config)
+    for store in stores:
         log.info("Checking %s...", store.name)
         giveaways.extend(store.fetch_giveaways(now))
     giveaways = unique_and_sorted(giveaways)
@@ -124,8 +140,9 @@ def run(args: argparse.Namespace) -> int:
     with Mailer(smtp) as mailer:
         failed = deliver(site, mailer, giveaways, config.timezone)
     # After the emails, so that nothing here can delay or stop them.
+    announced = update_upcoming(site, stores, config, now)
     listed = update_free_games(site, config, now)
-    return 1 if failed or not listed else 0
+    return 1 if failed or not announced or not listed else 0
 
 
 def main(argv: list[str] | None = None) -> int:

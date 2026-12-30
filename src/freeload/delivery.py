@@ -63,6 +63,26 @@ def prepare_welcome(site: Site, giveaways: list[Giveaway], zone: ZoneInfo) -> No
     site.save_latest(offers, email.subject, email.html, email.text)
 
 
+def publish_upcoming(site: Site, games: list[Giveaway], zone: ZoneInfo) -> None:
+    """Give the site the games to show as coming soon. They are never emailed."""
+    site.save_upcoming(
+        [
+            {
+                "starts": game.start.isoformat(),
+                "starts_text": format_datetime(game.start, zone),
+                "store": game.store,
+                "title": game.title,
+                "claim_url": game.claim_url,
+                "store_url": game.store_url,
+                "image_url": game.image_url,
+                "portrait": game.image_is_portrait,
+                "original_price": game.original_price,
+            }
+            for game in games
+        ]
+    )
+
+
 def deliver(site: Site, mailer: Mailer, giveaways: list[Giveaway], zone: ZoneInfo) -> int:
     """Email everyone who is due something. Returns how many sends failed."""
     by_key = {offer_key(game): game for game in giveaways}

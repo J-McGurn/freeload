@@ -167,3 +167,45 @@ test("the bot check fails closed", async () => {
   assert.equal(await passedBotCheck("secret", null, yes), false);
   assert.equal(await passedBotCheck("secret", "response", async () => { throw new Error("down"); }), false);
 });
+
+test("the homepage shows upcoming games beside the current ones", async () => {
+  const app = setup();
+  app.env.API_KEY = "test-key";
+  const post = async (path, body) => {
+    const request = new Request(ORIGIN + path, {
+      method: "POST",
+      headers: { Authorization: "Bearer test-key" },
+      body: JSON.stringify(body),
+    });
+    return (await handle(request, app.env, { now: () => Date.UTC(2027, 0, 1) })).status;
+  };
+  const current = { key: "k", title: "Out Now", ends: "2027-01-02T16:00:00+00:00", ends_text: "Saturday" };
+  const next = {
+    title: "Next <One>",
+    starts: "2027-01-02T16:00:00+00:00",
+    starts_text: "Saturday at 16:00",
+    store: "Epic Games",
+    claim_url: "https://store.example/p/next",
+  };
+  const started = { title: "Already Begun", starts: "2026-12-31T16:00:00+00:00" };
+  assert.equal(await post("/api/latest", { offers: [current], subject: "s", html: "h", text: "t" }), 200);
+  assert.equal((await app.call("/")).body.includes("COMING SOON"), false);
+  assert.equal(await post("/api/upcoming", { games: [next, started] }), 200);
+
+  const { body } = await app.call("/");
+  assert.ok(body.indexOf("<h2>Free now</h2>") < body.indexOf("Out Now"));
+  assert.ok(body.indexOf("Out Now") < body.indexOf("<h2>Coming soon</h2>"));
+  assert.ok(body.indexOf("Out Now") < body.indexOf("Next &lt;One&gt;"));
+  assert.match(body, /<span class="free">COMING SOON<\/span>/);
+  assert.match(body, /Free from Saturday at 16:00/);
+  assert.equal(body.includes("https://store.example/p/next"), false, "no button until it is free");
+  assert.equal(body.includes("Already Begun"), false);
+  assert.equal(await post("/api/upcoming", { games: [{ title: "No start" }] }), 400);
+});
+
+test("a database without the upcoming table still shows the homepage", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const app = setup();
+  app.env.DB.sqlite.exec("DROP TABLE upcoming_games");
+  assert.equal((await app.call("/")).status, 200);
+});

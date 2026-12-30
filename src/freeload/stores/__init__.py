@@ -26,3 +26,7 @@ class Storefront(Protocol):
         the store was read successfully and nothing qualifies.
         """
         ...
+
+    def fetch_upcoming(self, now: datetime) -> list[Giveaway]:
+        """Return the games announced as free after ``now``, soonest first."""
+        ...

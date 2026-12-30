@@ -12,7 +12,11 @@ from datetime import datetime
 
 @dataclass(frozen=True)
 class Giveaway:
-    """A full game that is verified as 100% off right now."""
+    """A full game that is 100% off for a limited time.
+
+    Only ones verified as free right now are emailed; ones that have not started
+    yet are shown on the website.
+    """
 
     store: str
     offer_id: str

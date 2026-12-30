@@ -7,7 +7,7 @@ import requests
 
 from conftest import NOW, element, feed, promotion, promotions
 from freeload.stores import StorefrontError
-from freeload.stores.epic import API_URL, EpicGamesStore, parse_offers
+from freeload.stores.epic import API_URL, EpicGamesStore, parse_offers, parse_upcoming
 
 
 def parse_one(**changes):
@@ -192,3 +192,42 @@ def test_unavailable_endpoint_raises_a_useful_error(result):
     store = EpicGamesStore(session=FakeSession(result))
     with pytest.raises(StorefrontError, match="Epic Games Store"):
         store.fetch_giveaways(NOW)
+
+
+def announced(**changes):
+    later = promotion(
+        start="2026-12-28T16:00:00.000Z", end="2026-12-29T16:00:00.000Z"
+    )
+    return element(promotions=promotions(upcoming=[later]), **changes)
+
+
+def test_an_announced_game_is_upcoming_and_not_free_now():
+    data = feed(announced())
+    assert parse_offers(data, NOW, "en-GB") == []
+    (game,) = parse_upcoming(data, NOW, "en-GB")
+    assert game.title == "Monument Valley 3"
+    assert game.start == datetime(2026, 12, 28, 16, tzinfo=timezone.utc)
+    assert game.claim_url.endswith("/p/monument-valley-3-e8f642")
+
+
+def test_an_unrevealed_upcoming_game_is_announced_without_a_link():
+    hidden = announced(title="Mystery Game 15 - Holiday Sale 2026", productSlug="[]")
+    (game,) = parse_upcoming(feed(hidden), NOW, "en-GB")
+    assert (game.title, game.claim_url) == ("Mystery game", None)
+
+
+def test_started_discounted_and_add_on_offers_are_not_upcoming():
+    started = element()
+    discounted = element(
+        promotions=promotions(
+            upcoming=[
+                promotion(
+                    start="2026-12-28T16:00:00.000Z",
+                    end="2026-12-29T16:00:00.000Z",
+                    percentage=50,
+                )
+            ]
+        )
+    )
+    add_on = announced(offerType="ADD_ON")
+    assert parse_upcoming(feed(started, discounted, add_on), NOW, "en-GB") == []

@@ -50,12 +50,13 @@ async function welcome(env, deps, origin, token) {
 }
 
 async function home(env, now, { error, status } = {}) {
-  const [full, games, play] = await Promise.all([
+  const [full, games, upcoming, play] = await Promise.all([
     subscribers.isFull(env.DB),
     delivery.freeNow(env.DB, now),
+    delivery.comingSoon(env.DB, now),
     topFreeGames(env.DB),
   ]);
-  return html(homePage({ siteKey: env.TURNSTILE_SITE_KEY, error, full, games, play }), status);
+  return html(homePage({ siteKey: env.TURNSTILE_SITE_KEY, error, full, games, upcoming, play }), status);
 }
 
 async function signup(request, env, deps, origin) {
