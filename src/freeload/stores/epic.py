@@ -111,18 +111,11 @@ def extract_elements(data: object) -> list[dict]:
     return elements
 
 
-def find_free_promotion(
-    element: dict, now: datetime
-) -> tuple[datetime, datetime] | None:
-    """Return (start, end) of a promotion making this offer 100% off right now.
-
-    Only ``promotionalOffers`` is read: ``upcomingPromotionalOffers``,
-    ``status``, ``viewableDate`` and ``effectiveDate`` say nothing about whether
-    an offer can be claimed now.
-    """
+def _free_windows(element: dict, key: str) -> list[tuple[datetime, datetime]]:
+    """(start, end) of each limited-time, 100%-off promotion listed under ``key``."""
     promotions = _dict(element.get("promotions"))
-    matches = []
-    for group in _dicts(promotions.get("promotionalOffers")):
+    windows = []
+    for group in _dicts(promotions.get(key)):
         for promotion in _dicts(group.get("promotionalOffers")):
             setting = _dict(promotion.get("discountSetting"))
             # Despite its name, a discountPercentage of 0 means "100% off":
@@ -135,9 +128,38 @@ def find_free_promotion(
             end = parse_timestamp(promotion.get("endDate"))
             if start is None or end is None:
                 continue
-            if is_current(start, end, now) and is_limited_time(start, end):
-                matches.append((start, end))
+            if is_limited_time(start, end):
+                windows.append((start, end))
+    return windows
+
+
+def find_free_promotion(
+    element: dict, now: datetime
+) -> tuple[datetime, datetime] | None:
+    """Return (start, end) of a promotion making this offer 100% off right now.
+
+    Only ``promotionalOffers`` is read: ``upcomingPromotionalOffers``,
+    ``status``, ``viewableDate`` and ``effectiveDate`` say nothing about whether
+    an offer can be claimed now.
+    """
+    matches = [
+        window
+        for window in _free_windows(element, "promotionalOffers")
+        if is_current(*window, now)
+    ]
     return max(matches, key=lambda window: window[1], default=None)
+
+
+def find_upcoming_promotion(
+    element: dict, now: datetime
+) -> tuple[datetime, datetime] | None:
+    """Return (start, end) of the next 100%-off promotion still to begin."""
+    matches = [
+        window
+        for window in _free_windows(element, "upcomingPromotionalOffers")
+        if window[0] > now
+    ]
+    return min(matches, default=None)
 
 
 def is_full_game(element: dict) -> bool:
@@ -244,6 +266,29 @@ def _description(element: dict, title: str) -> str | None:
     return description or None
 
 
+def _giveaway(
+    element: dict,
+    title: str,
+    window: tuple[datetime, datetime],
+    url: str | None,
+    locale: str,
+) -> Giveaway:
+    image_url, image_is_portrait = artwork(element)
+    return Giveaway(
+        store=EpicGamesStore.name,
+        offer_id=_text(element.get("id")) or title,
+        title=title,
+        start=window[0],
+        end=window[1],
+        store_url=f"{STORE_URL}/{locale}/free-games",
+        claim_url=url,
+        description=_description(element, title),
+        image_url=image_url,
+        image_is_portrait=image_is_portrait,
+        original_price=original_price(element),
+    )
+
+
 def parse_offers(data: object, now: datetime, locale: str) -> list[Giveaway]:
     """Turn a feed response into the giveaways that are verified at ``now``."""
     giveaways = []
@@ -273,23 +318,25 @@ def parse_offers(data: object, now: datetime, locale: str) -> list[Giveaway]:
             log.warning("Skipped %r: the game has not been revealed yet.", title)
             continue
 
-        image_url, image_is_portrait = artwork(element)
-        giveaways.append(
-            Giveaway(
-                store=EpicGamesStore.name,
-                offer_id=_text(element.get("id")) or title,
-                title=title,
-                start=window[0],
-                end=window[1],
-                store_url=f"{STORE_URL}/{locale}/free-games",
-                claim_url=url,
-                description=_description(element, title),
-                image_url=image_url,
-                image_is_portrait=image_is_portrait,
-                original_price=original_price(element),
-            )
-        )
+        giveaways.append(_giveaway(element, title, window, url, locale))
     return giveaways
+
+
+def parse_upcoming(data: object, now: datetime, locale: str) -> list[Giveaway]:
+    """The games announced as free later, soonest first. For the website only."""
+    upcoming = []
+    for element in extract_elements(data):
+        window = find_upcoming_promotion(element, now)
+        title = _text(element.get("title"))
+        if window is None or not title or not is_full_game(element):
+            continue
+
+        url = claim_url(element, locale)
+        # An unrevealed game is still worth announcing, under a plain name.
+        if url is None and MYSTERY_TITLE_PATTERN.match(title):
+            title = "Mystery game"
+        upcoming.append(_giveaway(element, title, window, url, locale))
+    return sorted(upcoming, key=lambda game: (game.start, game.title.casefold()))
 
 
 def _build_session() -> requests.Session:
@@ -338,3 +385,6 @@ class EpicGamesStore:
 
     def fetch_giveaways(self, now: datetime) -> list[Giveaway]:
         return parse_offers(self.fetch_data(), now, self.locale)
+
+    def fetch_upcoming(self, now: datetime) -> list[Giveaway]:
+        return parse_upcoming(self.fetch_data(), now, self.locale)

@@ -64,6 +64,10 @@ const STYLE = `
   .body { flex: 1; padding: 16px 18px 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
   .body h3 { margin: 0; }
   .free { background: #1f2a44; color: #ffd23f; font-weight: 800; letter-spacing: 1px; border-radius: 6px; padding: 3px 10px; font-size: 14px; }
+  .groups { display: flex; flex-wrap: wrap; justify-content: center; gap: 32px 20px; }
+  .group { flex: 1 1 300px; max-width: 420px; display: flex; flex-direction: column; }
+  .group.many { flex-basis: 100%; max-width: none; }
+  .group .games { flex: 1; }
   .was { margin-left: 8px; color: var(--was); }
   .ends { color: var(--ends); font-size: 13px; }
   .body .button { align-self: stretch; margin-top: auto; white-space: normal; }

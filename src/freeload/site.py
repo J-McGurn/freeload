@@ -66,6 +66,9 @@ class Site:
         body = {"offers": offers, "subject": subject, "html": html, "text": text}
         self._post("/api/latest", body)
 
+    def save_upcoming(self, games: list[dict]) -> None:
+        self._post("/api/upcoming", {"games": games})
+
     def save_free_games(self, games: list[dict]) -> None:
         self._post("/api/free-games", {"games": games})
 

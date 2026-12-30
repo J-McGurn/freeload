@@ -22,18 +22,23 @@ function signupBox({ siteKey, error, full }) {
 </form>`;
 }
 
+// A game with a start time hasn't begun yet, so there is nothing to claim.
 function card(game) {
+  const soon = Boolean(game.starts);
   const image = secure(game.image_url);
   const claim = secure(game.claim_url);
   const link = claim ?? secure(game.store_url);
   const store = escapeHtml(game.store ?? "the store");
+  const when = soon
+    ? game.starts_text && `Free from ${escapeHtml(game.starts_text)}`
+    : game.ends_text && `Free until ${escapeHtml(game.ends_text)}`;
   return `<article class="card">
   ${image ? `<img class="art${game.portrait ? " portrait" : ""}" src="${escapeHtml(image)}" alt="">` : '<div class="art"></div>'}
   <div class="body">
     <h3>${escapeHtml(game.title)}</h3>
-    <div><span class="free">FREE</span>${game.original_price ? `<s class="was">${escapeHtml(game.original_price)}</s>` : ""}</div>
-    ${game.ends_text ? `<div class="ends">Free until ${escapeHtml(game.ends_text)}</div>` : ""}
-    ${link ? `<a class="button" href="${escapeHtml(link)}">${claim ? "Claim on" : "See free games on"} ${store}</a>` : ""}
+    <div><span class="free">${soon ? "COMING SOON" : "FREE"}</span>${game.original_price ? `<s class="was">${escapeHtml(game.original_price)}</s>` : ""}</div>
+    ${when ? `<div class="ends">${when}</div>` : ""}
+    ${link && !soon ? `<a class="button" href="${escapeHtml(link)}">${claim ? "Claim on" : "See free games on"} ${store}</a>` : ""}
   </div>
 </article>`;
 }
@@ -64,14 +69,22 @@ function playSection(play) {
 </section>`;
 }
 
-// games is null when the site can't say what's free, so it says nothing.
-function freeSection(games, full) {
-  if (!games) return "";
+// A heading over its own cards. More than one card takes a whole row.
+function group(title, games, none = "") {
+  return `<div class="group${games.length > 1 ? " many" : ""}">
+      <h2>${title}</h2>
+      ${games.length ? `<div class="games">${games.map(card).join("\n")}</div>` : `<p class="none">${none}</p>`}
+    </div>`;
+}
+
+// games is null when the site can't say what's free, so it says nothing about now.
+function freeSection(games, upcoming, full) {
+  if (!games && !upcoming.length) return "";
   const none = `Nothing free right now.${full ? "" : " Sign up and we'll tell you when there is."}`;
   return `<section id="now">
-  <div class="wrap">
-    <h2>Free right now</h2>
-    ${games.length ? `<div class="games">${games.map(card).join("\n")}</div>` : `<p class="none">${none}</p>`}
+  <div class="wrap groups">
+    ${games ? group("Free now", games, none) : ""}
+    ${upcoming.length ? group("Coming soon", upcoming) : ""}
   </div>
 </section>`;
 }
@@ -98,12 +111,12 @@ const FAQS = `<section id="faq">
   </div>
 </section>`;
 
-export function homePage({ siteKey, error = "", full = false, games = null, play = null }) {
+export function homePage({ siteKey, error = "", full = false, games = null, upcoming = [], play = null }) {
   return layout({
     title: "Free games by email",
     description: "Freeload emails you when something new goes free on the Epic Games Store.",
     head: full ? "" : '\n<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>',
-    hasNow: Boolean(games),
+    hasNow: Boolean(games) || upcoming.length > 0,
     home: true,
     content: `<header class="wrap">
   <img src="/logo.png" alt="Freeload raccoon">
@@ -112,7 +125,7 @@ export function homePage({ siteKey, error = "", full = false, games = null, play
   <p class="lead">An email when something new goes free on the Epic Games Store. Nothing else.</p>
   ${signupBox({ siteKey, error, full })}
 </header>
-${freeSection(games, full)}
+${freeSection(games, upcoming, full)}
 ${playSection(play)}
 ${HOW}
 ${FAQS}`,
