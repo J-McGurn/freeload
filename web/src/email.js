@@ -1,5 +1,5 @@
 // Signup emails: the wording, and the MIME message that carries it with the logo.
-import { escapeHtml } from "./pages.js";
+import { escapeHtml } from "./layout.js";
 
 function wording(kind, links) {
   if (kind === "already") {

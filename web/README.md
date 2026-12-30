@@ -1,7 +1,8 @@
-# Freeload signup pages
+# Freeload website
 
-A Cloudflare Worker: signup, confirmation and unsubscribe, with the list in a D1
-database. It sends the confirmation and welcome emails through Gmail. The daily
+A Cloudflare Worker: the homepage, signup, confirmation and unsubscribe, with the
+list in a D1 database. The homepage and the free-to-play page show the games the
+last daily run sent it. It sends the confirmation and welcome emails through Gmail. The daily
 alerts are sent by the Python program, which asks the site who is due what.
 
 ## Test
@@ -36,6 +37,11 @@ Then, using wrangler 4.172.1 (newer releases need Node.js 22.19):
 5. `npx wrangler@4.172.1 secret put TURNSTILE_SECRET`
 6. `npx wrangler@4.172.1 secret put GMAIL_APP_PASSWORD`
 7. `npx wrangler@4.172.1 secret put API_KEY`: a long random value.
+
+## Update
+
+`npx wrangler@4.172.1 deploy`. If `schema.sql` has changed, run step 2 above
+first; it only adds what is missing.
 
 ## Connect the daily run
 

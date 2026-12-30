@@ -33,6 +33,7 @@ from freeload.filters import unique_and_sorted
 from freeload.site import Site, SiteError
 from freeload.stores import Storefront, StorefrontError
 from freeload.stores.epic import EpicGamesStore
+from freeload.stores.epic_free import fetch_free_games
 
 log = logging.getLogger("freeload")
 
@@ -40,6 +41,19 @@ log = logging.getLogger("freeload")
 def build_stores(config: AppConfig) -> list[Storefront]:
     """The storefronts to check. Register new integrations here."""
     return [EpicGamesStore(locale=config.epic_locale, country=config.epic_country)]
+
+
+def update_free_games(site: Site, config: AppConfig, now: datetime) -> bool:
+    """Refresh the website's free-to-play list. The alerts do not depend on it."""
+    try:
+        games = fetch_free_games(now, config.epic_locale, config.epic_country)
+        site.save_free_games(games)
+    except (StorefrontError, SiteError) as error:
+        # The website keeps showing the last list it was given.
+        log.error("The free-to-play list was not updated: %s", error)
+        return False
+    log.info("Free-to-play list updated: %d games.", len(games))
+    return True
 
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -109,7 +123,9 @@ def run(args: argparse.Namespace) -> int:
     prepare_welcome(site, giveaways, config.timezone)
     with Mailer(smtp) as mailer:
         failed = deliver(site, mailer, giveaways, config.timezone)
-    return 1 if failed else 0
+    # After the emails, so that nothing here can delay or stop them.
+    listed = update_free_games(site, config, now)
+    return 1 if failed or not listed else 0
 
 
 def main(argv: list[str] | None = None) -> int:

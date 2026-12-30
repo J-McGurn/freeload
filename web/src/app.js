@@ -1,6 +1,8 @@
 // Routing. Kept apart from worker.js so it can be tested without Cloudflare.
 import { api } from "./api.js";
 import * as delivery from "./delivery.js";
+import { allFreeGames, topFreeGames } from "./free-games.js";
+import { freePage, homePage, privacyPage } from "./home.js";
 import { buildMessage, renderSignupEmail } from "./email.js";
 import * as pages from "./pages.js";
 import * as subscribers from "./subscribers.js";
@@ -11,8 +13,10 @@ const HEADERS = {
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
   "Content-Security-Policy":
-    "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; " +
-    "script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; " +
+    "default-src 'none'; style-src 'unsafe-inline'; " +
+    // Game artwork comes from Epic's servers.
+    "img-src 'self' https://*.epicgames.com https://*.unrealengine.com; " +
+    "script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; " +
     "form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
 };
 
@@ -45,9 +49,18 @@ async function welcome(env, deps, origin, token) {
   }
 }
 
+async function home(env, now, { error, status } = {}) {
+  const [full, games, play] = await Promise.all([
+    subscribers.isFull(env.DB),
+    delivery.freeNow(env.DB, now),
+    topFreeGames(env.DB),
+  ]);
+  return html(homePage({ siteKey: env.TURNSTILE_SITE_KEY, error, full, games, play }), status);
+}
+
 async function signup(request, env, deps, origin) {
   const form = await request.formData();
-  const retry = (error) => html(pages.signupPage({ siteKey: env.TURNSTILE_SITE_KEY, error }), 400);
+  const retry = (error) => home(env, deps.now(), { error, status: 400 });
 
   const email = subscribers.normaliseEmail(form.get("email"));
   if (!email) return retry("That doesn't look like an email address.");
@@ -81,13 +94,13 @@ async function route(request, env, deps) {
 
   switch (key) {
     case "GET /":
-      return (await subscribers.isFull(env.DB))
-        ? html(pages.fullPage())
-        : html(pages.signupPage({ siteKey: env.TURNSTILE_SITE_KEY }));
+      return home(env, deps.now());
+    case "GET /free-to-play":
+      return html(freePage({ games: await allFreeGames(env.DB) }));
     case "POST /signup":
       return signup(request, env, deps, url.origin);
     case "GET /privacy":
-      return html(pages.privacyPage());
+      return html(privacyPage());
     // Opening a link only shows a button: mail scanners open links by themselves.
     case "GET /confirm": {
       const person = await subscribers.findByToken(env.DB, token, deps.now());

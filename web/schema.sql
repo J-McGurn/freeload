@@ -27,3 +27,11 @@ CREATE TABLE IF NOT EXISTS latest_email (
   html    TEXT NOT NULL,
   text    TEXT NOT NULL
 );
+
+-- The free-to-play list for the website, replaced by each daily run.
+CREATE TABLE IF NOT EXISTS free_games (
+  id    INTEGER PRIMARY KEY CHECK (id = 1),
+  count INTEGER NOT NULL,
+  top   TEXT NOT NULL,
+  games TEXT NOT NULL
+);

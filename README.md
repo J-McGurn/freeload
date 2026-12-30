@@ -13,6 +13,9 @@ often land in Junk, so look there for the confirmation.
 
 It is an independent project, not affiliated with or endorsed by Epic Games.
 
+The website also lists the games that are always free to play on Epic, with
+search and filters. Those are never emailed.
+
 ## Good to know
 
 - A game is listed only if its free promotion is running now and it is a full
@@ -31,8 +34,8 @@ and working on Freeload.
 
 | Part | Job |
 | --- | --- |
-| [`web/`](web/README.md), a Cloudflare Worker with a D1 database | Signup, confirmation, unsubscribe and the welcome email |
-| [`src/freeload/`](src/freeload), a Python program on GitHub Actions | Checks for free games each day and emails the list |
+| [`web/`](web/README.md), a Cloudflare Worker with a D1 database | Homepage, signup, confirmation, unsubscribe and the welcome email |
+| [`src/freeload/`](src/freeload), a Python program on GitHub Actions | Checks for free games each day, emails the list and refreshes the website's free-to-play list |
 | Gmail | Delivers the email |
 
 Each person gets each free promotion once. The subscriber list lives only in the
