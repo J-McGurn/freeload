@@ -146,16 +146,16 @@ test("the homepage ignores links that are not https", async () => {
 test("the homepage only says nothing is free when the last run found nothing", async () => {
   const app = setup();
   // No run yet, or one from before game details were sent: no section at all.
-  assert.doesNotMatch(await homepage(app), /Free right now/);
+  assert.doesNotMatch(await homepage(app), /<h2>Free now<\/h2>/);
   await app.api("/api/latest", LATEST);
-  assert.doesNotMatch(await homepage(app), /Free right now/);
+  assert.doesNotMatch(await homepage(app), /<h2>Free now<\/h2>/);
 
   await app.api("/api/latest", { offers: [], subject: "-", html: "-", text: "-" });
   assert.match(await homepage(app), /Nothing free right now/);
 
   await app.api("/api/latest", { ...LATEST, offers: [SHOWN] });
   app.state.now = Date.parse(SHOWN.ends);
-  assert.doesNotMatch(await homepage(app), /Free right now/);
+  assert.doesNotMatch(await homepage(app), /<h2>Free now<\/h2>/);
 });
 
 test("a full list replaces the form but still shows the games", async () => {

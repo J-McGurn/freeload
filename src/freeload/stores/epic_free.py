@@ -16,6 +16,7 @@ import requests
 from freeload.filters import parse_timestamp
 from freeload.stores import StorefrontError
 from freeload.stores.epic import (
+    GRAPHQL_URL,
     STORE_URL,
     TIMEOUT_SECONDS,
     _build_session,
@@ -31,7 +32,6 @@ from freeload.stores.epic import (
 
 log = logging.getLogger(__name__)
 
-GRAPHQL_URL = "https://store.epicgames.com/graphql"
 # The most the search returns at once, and a stop in case its count is wrong.
 PAGE_SIZE = 40
 MAX_PAGES = 100

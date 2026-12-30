@@ -7,7 +7,12 @@ import pytest
 
 from freeload import site as site_module
 from freeload.config import SiteConfig, SMTPConfig
-from freeload.delivery import deliver, offer_key, prepare_welcome
+from freeload.delivery import (
+    deliver,
+    offer_key,
+    prepare_welcome,
+    publish_upcoming,
+)
 from freeload.email_sender import EmailError, LoginError, RecipientRefused
 from freeload.models import Giveaway
 from freeload.site import Recipient, Site, SiteError
@@ -41,6 +46,9 @@ class FakeSite(Site):
 
     def save_latest(self, offers, subject, html, text):
         self.latest = (offers, subject, html, text)
+
+    def save_upcoming(self, games):
+        self.upcoming = games
 
 
 class FakeMailer:
@@ -124,10 +132,34 @@ def test_the_welcome_email_is_prepared_with_a_placeholder_link():
     assert "__UNSUBSCRIBE_URL__" in html and "__UNSUBSCRIBE_URL__" in text
 
 
+def test_coming_soon_games_are_in_alerts_and_welcomes_but_not_recorded():
+    now_free, later = game(1), game(2)
+    site = FakeSite([person(1, now_free)])
+    mailer = FakeMailer()
+    assert deliver(site, mailer, [now_free], LONDON, [later]) == 0
+    (message,) = mailer.sent
+    assert "Game 2" in message.get_body(("plain",)).get_content()
+    assert site.records == [("token1", [offer_key(now_free)])]
+
+    prepare_welcome(site, [now_free], LONDON, [later])
+    offers, _, _, text = site.latest
+    assert [offer["key"] for offer in offers] == [offer_key(now_free)]
+    assert "Game 2" in text
+
+
 def test_no_free_games_clears_the_welcome_email():
     site = FakeSite([])
     prepare_welcome(site, [], LONDON)
     assert site.latest[0] == []
+
+
+def test_coming_soon_games_are_sent_with_their_start_time():
+    site = FakeSite([])
+    publish_upcoming(site, [game()], LONDON)
+    (offer,) = site.upcoming
+    assert offer["title"] == "Game 1"
+    assert offer["starts"] == game().start.isoformat()
+    assert offer["starts_text"] == "Thursday 31 December 2026 at 16:00 GMT"
 
 
 def test_site_errors_never_include_the_key(monkeypatch):

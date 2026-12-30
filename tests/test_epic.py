@@ -7,7 +7,13 @@ import requests
 
 from conftest import NOW, element, feed, promotion, promotions
 from freeload.stores import StorefrontError
-from freeload.stores.epic import API_URL, EpicGamesStore, parse_offers
+from freeload.stores.epic import (
+    API_URL,
+    GRAPHQL_URL,
+    EpicGamesStore,
+    parse_offers,
+    parse_upcoming,
+)
 
 
 def parse_one(**changes):
@@ -159,8 +165,16 @@ class FakeResponse:
 
 
 class FakeSession:
-    def __init__(self, result):
+    def __init__(self, result, search=None):
         self.result, self.calls = result, []
+        self.search = search or FakeResponse({})
+        self.searches = []
+
+    def post(self, url, **kwargs):
+        self.searches.append((url, kwargs))
+        if isinstance(self.search, Exception):
+            raise self.search
+        return self.search
 
     def get(self, url, **kwargs):
         self.calls.append((url, kwargs))
@@ -192,3 +206,106 @@ def test_unavailable_endpoint_raises_a_useful_error(result):
     store = EpicGamesStore(session=FakeSession(result))
     with pytest.raises(StorefrontError, match="Epic Games Store"):
         store.fetch_giveaways(NOW)
+
+
+def announced(**changes):
+    later = promotion(
+        start="2026-12-28T16:00:00.000Z", end="2026-12-29T16:00:00.000Z"
+    )
+    return element(promotions=promotions(upcoming=[later]), **changes)
+
+
+def test_an_announced_game_is_upcoming_and_not_free_now():
+    data = feed(announced())
+    assert parse_offers(data, NOW, "en-GB") == []
+    (game,) = parse_upcoming(data, NOW, "en-GB")
+    assert game.title == "Monument Valley 3"
+    assert game.start == datetime(2026, 12, 28, 16, tzinfo=timezone.utc)
+    assert game.claim_url.endswith("/p/monument-valley-3-e8f642")
+
+
+def test_an_unrevealed_upcoming_game_is_announced_without_a_link():
+    hidden = announced(title="Mystery Game 15 - Holiday Sale 2026", productSlug="[]")
+    (game,) = parse_upcoming(feed(hidden), NOW, "en-GB")
+    assert (game.title, game.claim_url) == ("Mystery game", None)
+
+
+def test_started_discounted_and_add_on_offers_are_not_upcoming():
+    started = element()
+    discounted = element(
+        promotions=promotions(
+            upcoming=[
+                promotion(
+                    start="2026-12-28T16:00:00.000Z",
+                    end="2026-12-29T16:00:00.000Z",
+                    percentage=50,
+                )
+            ]
+        )
+    )
+    add_on = announced(offerType="ADD_ON")
+    assert parse_upcoming(feed(started, discounted, add_on), NOW, "en-GB") == []
+
+
+def listing(price=2199, offer_type="BASE_GAME", slug="monument-valley-3-e8f642"):
+    """A result from the store search."""
+    return {
+        "offerType": offer_type,
+        "productSlug": None,
+        "offerMappings": [{"pageSlug": slug, "pageType": "productHome"}],
+        "price": {"totalPrice": {"originalPrice": price, "currencyCode": "GBP"}},
+    }
+
+
+def priced_game(*listings, search=None):
+    search = search or FakeResponse(feed(*listings))
+    session = FakeSession(FakeResponse(feed(element())), search)
+    (game,) = EpicGamesStore(session=session).fetch_giveaways(NOW)
+    return game, session
+
+
+def test_a_missing_price_comes_from_the_games_ordinary_listing():
+    game, session = priced_game(
+        listing(2649, "EDITION", "monument-valley-3-deluxe"),
+        listing(499, "ADD_ON"),
+        listing(999, slug="another-game"),
+        listing(),
+    )
+    assert game.original_price == "£21.99"
+    ((url, sent),) = session.searches
+    assert url == GRAPHQL_URL
+    assert sent["json"]["variables"] == {
+        "title": "Monument Valley 3",
+        "country": "GB",
+        "locale": "en-GB",
+    }
+
+
+@pytest.mark.parametrize(
+    "listings",
+    [
+        [],
+        [listing(0)],
+        [listing(999, slug="another-game")],
+        [listing(2199), listing(999)],
+    ],
+)
+def test_no_price_is_shown_unless_the_match_is_certain(listings):
+    assert priced_game(*listings)[0].original_price is None
+
+
+@pytest.mark.parametrize(
+    "search",
+    [requests.Timeout("slow"), FakeResponse(status=503), FakeResponse(payload=None)],
+)
+def test_a_failed_price_search_still_yields_the_giveaway(search):
+    game, _ = priced_game(search=search)
+    assert (game.title, game.original_price) == ("Monument Valley 3", None)
+
+
+def test_a_price_in_the_feed_needs_no_search():
+    price = {"totalPrice": {"originalPrice": 1189, "currencyCode": "GBP"}}
+    session = FakeSession(FakeResponse(feed(element(price=price))))
+    (game,) = EpicGamesStore(session=session).fetch_giveaways(NOW)
+    assert game.original_price == "£11.89"
+    assert session.searches == []

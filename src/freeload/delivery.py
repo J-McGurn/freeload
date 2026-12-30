@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import replace
 from zoneinfo import ZoneInfo
 
@@ -47,7 +48,12 @@ def _offer(game: Giveaway, zone: ZoneInfo) -> dict:
     }
 
 
-def prepare_welcome(site: Site, giveaways: list[Giveaway], zone: ZoneInfo) -> None:
+def prepare_welcome(
+    site: Site,
+    giveaways: list[Giveaway],
+    zone: ZoneInfo,
+    upcoming: Sequence[Giveaway] = (),
+) -> None:
     """Give the site the homepage's games, and the email for new signups."""
     offers = [_offer(g, zone) for g in giveaways]
     if not giveaways:
@@ -59,11 +65,38 @@ def prepare_welcome(site: Site, giveaways: list[Giveaway], zone: ZoneInfo) -> No
         welcome=True,
         unsubscribe_url=PLACEHOLDER,
         privacy_url=site.privacy_url,
+        upcoming=upcoming,
     )
     site.save_latest(offers, email.subject, email.html, email.text)
 
 
-def deliver(site: Site, mailer: Mailer, giveaways: list[Giveaway], zone: ZoneInfo) -> int:
+def publish_upcoming(site: Site, games: list[Giveaway], zone: ZoneInfo) -> None:
+    """Give the site the games to show as coming soon."""
+    site.save_upcoming(
+        [
+            {
+                "starts": game.start.isoformat(),
+                "starts_text": format_datetime(game.start, zone),
+                "store": game.store,
+                "title": game.title,
+                "claim_url": game.claim_url,
+                "store_url": game.store_url,
+                "image_url": game.image_url,
+                "portrait": game.image_is_portrait,
+                "original_price": game.original_price,
+            }
+            for game in games
+        ]
+    )
+
+
+def deliver(
+    site: Site,
+    mailer: Mailer,
+    giveaways: list[Giveaway],
+    zone: ZoneInfo,
+    upcoming: Sequence[Giveaway] = (),
+) -> int:
     """Email everyone who is due something. Returns how many sends failed."""
     by_key = {offer_key(game): game for game in giveaways}
     places_left, recipients = site.pending(list(by_key))
@@ -80,6 +113,7 @@ def deliver(site: Site, mailer: Mailer, giveaways: list[Giveaway], zone: ZoneInf
                 zone,
                 unsubscribe_url=PLACEHOLDER,
                 privacy_url=site.privacy_url,
+                upcoming=upcoming,
             )
         link = site.unsubscribe_url(person.token)
         email = rendered[keys]

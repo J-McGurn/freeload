@@ -35,10 +35,12 @@ def clean_environment(monkeypatch, tmp_path):
 def sent(monkeypatch):
     """Record what would be sent to the list, without a site or mail server."""
     runs = []
-    monkeypatch.setattr(app, "prepare_welcome", lambda site, games, zone: None)
+    monkeypatch.setattr(app, "prepare_welcome", lambda *args: None)
     monkeypatch.setattr(app, "update_free_games", lambda site, config, now: True)
+    monkeypatch.setattr(app, "find_upcoming", lambda stores, now: [])
+    monkeypatch.setattr(app, "update_upcoming", lambda site, games, config: True)
     monkeypatch.setattr(
-        app, "deliver", lambda site, mailer, games, zone: runs.append(games) or 0
+        app, "deliver", lambda site, mailer, games, *args: runs.append(games) or 0
     )
     return runs
 
@@ -144,6 +146,8 @@ def test_a_broken_free_to_play_list_fails_the_run_but_not_the_alerts(monkeypatch
     delivered = []
     monkeypatch.setattr(app, "prepare_welcome", lambda *args: None)
     monkeypatch.setattr(app, "deliver", lambda *args: delivered.append(1) or 0)
+    monkeypatch.setattr(app, "find_upcoming", lambda *args: [])
+    monkeypatch.setattr(app, "update_upcoming", lambda *args: True)
 
     def down(*args):
         raise StorefrontError("Search is down.")
@@ -151,3 +155,35 @@ def test_a_broken_free_to_play_list_fails_the_run_but_not_the_alerts(monkeypatch
     monkeypatch.setattr(app, "fetch_free_games", down)
     assert app.main([]) == 1
     assert delivered == [1]
+
+
+def test_broken_coming_soon_games_fail_the_run_but_not_the_alerts(monkeypatch):
+    configure_email(monkeypatch)
+
+    class Store:
+        name = "Test Store"
+
+        def fetch_giveaways(self, now):
+            return [one_game()]
+
+        def fetch_upcoming(self, now):
+            raise StorefrontError("The feed is down.")
+
+    delivered = []
+    monkeypatch.setattr(app, "build_stores", lambda config: [Store()])
+    monkeypatch.setattr(app, "prepare_welcome", lambda *args: None)
+    monkeypatch.setattr(app, "deliver", lambda *args: delivered.append(1) or 0)
+    monkeypatch.setattr(app, "update_free_games", lambda *args: True)
+    assert app.main([]) == 1
+    assert delivered == [1]
+
+
+def test_emails_are_given_the_coming_soon_games(monkeypatch, sent):
+    configure_email(monkeypatch)
+    use_store(monkeypatch, [one_game()])
+    soon, seen = [one_game()], []
+    monkeypatch.setattr(app, "find_upcoming", lambda stores, now: soon)
+    monkeypatch.setattr(app, "prepare_welcome", lambda *args: seen.append(args[3]))
+    monkeypatch.setattr(app, "deliver", lambda *args: seen.append(args[4]) or 0)
+    assert app.main([]) == 0
+    assert seen == [soon, soon]
