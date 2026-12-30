@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import re
+from dataclasses import replace
 from datetime import datetime
 
 import requests
@@ -26,7 +27,27 @@ API_URL = (
     "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions"
 )
 STORE_URL = "https://store.epicgames.com"
+# The search behind Epic's own store website, also unofficial.
+GRAPHQL_URL = "https://store.epicgames.com/graphql"
 TIMEOUT_SECONDS = 30
+
+# A giveaway is often a separate copy of the game with no price of its own, so
+# the price has to come from the game's ordinary listing.
+PRICE_QUERY = """
+query($title: String!, $country: String!, $locale: String) {
+  Catalog {
+    searchStore(keywords: $title, country: $country, locale: $locale, count: 40) {
+      elements {
+        offerType productSlug
+        offerMappings { pageSlug pageType }
+        price(country: $country) {
+          totalPrice { originalPrice currencyCode currencyInfo { decimals } }
+        }
+      }
+    }
+  }
+}
+"""
 
 # offerType values that are never a full game.
 NON_GAME_OFFER_TYPES = frozenset(
@@ -259,6 +280,28 @@ def original_price(element: dict) -> str | None:
     return f"{symbol}{value}" if symbol else f"{currency} {value}"
 
 
+def price_from_search(data: object, slug: str) -> str | None:
+    """The usual price of the full game whose store page is ``slug``.
+
+    The search also finds editions, add-ons and similarly named games, so only
+    a full game on that very page counts, and only if there is no disagreement.
+    """
+    node: object = data
+    for key in ("data", "Catalog", "searchStore", "elements"):
+        node = _dict(node).get(key)
+
+    prices = set()
+    for element in _dicts(node):
+        slugs = {
+            _clean_slug(element.get("productSlug")),
+            *_home_page_slugs(element.get("offerMappings")),
+        }
+        if _text(element.get("offerType")).upper() == "BASE_GAME" and slug in slugs:
+            prices.add(original_price(element))
+    prices.discard(None)
+    return prices.pop() if len(prices) == 1 else None
+
+
 def _description(element: dict, title: str) -> str | None:
     description = _text(element.get("description"))
     if description.casefold() == title.casefold():
@@ -383,8 +426,41 @@ class EpicGamesStore:
                 "The Epic Games Store returned a response that was not JSON."
             ) from error
 
+    def _with_price(self, game: Giveaway) -> Giveaway:
+        """Look up a price the feed left out. It is an extra, so never fails."""
+        # Without a page to match, as with a mystery game, there is no telling.
+        if game.original_price or not game.claim_url:
+            return game
+        try:
+            response = self.session.post(
+                GRAPHQL_URL,
+                json={
+                    "query": PRICE_QUERY,
+                    "variables": {
+                        "title": game.title,
+                        "country": self.country,
+                        "locale": self.locale,
+                    },
+                },
+                headers={"User-Agent": "Freeload"},
+                timeout=TIMEOUT_SECONDS,
+            )
+            response.raise_for_status()
+            data = response.json()
+        except (requests.RequestException, ValueError) as error:
+            log.warning(
+                "Could not look up the usual price of %r (%s).",
+                game.title,
+                type(error).__name__,
+            )
+            return game
+        slug = game.claim_url.rsplit("/", 1)[-1]
+        return replace(game, original_price=price_from_search(data, slug))
+
     def fetch_giveaways(self, now: datetime) -> list[Giveaway]:
-        return parse_offers(self.fetch_data(), now, self.locale)
+        games = parse_offers(self.fetch_data(), now, self.locale)
+        return [self._with_price(game) for game in games]
 
     def fetch_upcoming(self, now: datetime) -> list[Giveaway]:
-        return parse_upcoming(self.fetch_data(), now, self.locale)
+        games = parse_upcoming(self.fetch_data(), now, self.locale)
+        return [self._with_price(game) for game in games]
