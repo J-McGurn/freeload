@@ -111,11 +111,15 @@ const FAQS = `<section id="faq">
   </div>
 </section>`;
 
+// Proves to Google Search Console that the site is ours. Removing it unverifies it.
+const VERIFY = '\n<meta name="google-site-verification" content="-KzPCiUUojqg6wANuaE0xF3D3Qa3rO1O7cxGxYSVGm4" />';
+const BOT_CHECK = '\n<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>';
+
 export function homePage({ siteKey, error = "", full = false, games = null, upcoming = [], play = null }) {
   return layout({
     title: "Free games by email",
     description: "Freeload emails you when something new goes free on the Epic Games Store.",
-    head: full ? "" : '\n<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>',
+    head: full ? VERIFY : VERIFY + BOT_CHECK,
     hasNow: Boolean(games) || upcoming.length > 0,
     home: true,
     content: `<header class="wrap">
