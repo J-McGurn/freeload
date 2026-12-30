@@ -14,8 +14,8 @@ from datetime import datetime
 class Giveaway:
     """A full game that is 100% off for a limited time.
 
-    Only ones verified as free right now are emailed; ones that have not started
-    yet are shown on the website.
+    Only ones verified as free right now are alerted. Ones that have not started
+    yet are listed as coming soon, on the website and below the free ones.
     """
 
     store: str
