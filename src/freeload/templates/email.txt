@@ -24,6 +24,16 @@ you when there's something new.
 
 {% endfor %}
 {% endfor %}
+{% if upcoming %}
+Coming soon
+
+{% for game in upcoming %}
+* {{ game.title }}
+  Free from {{ game.starts }}{% if game.original_price %} (normally {{ game.original_price }}){% endif %}
+
+
+{% endfor %}
+{% endif %}
 --
 Delivered by {{ app_name }}.
 Offers can change. Check that the store shows the game as free before you confirm.

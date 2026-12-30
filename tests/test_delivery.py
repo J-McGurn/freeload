@@ -132,6 +132,21 @@ def test_the_welcome_email_is_prepared_with_a_placeholder_link():
     assert "__UNSUBSCRIBE_URL__" in html and "__UNSUBSCRIBE_URL__" in text
 
 
+def test_coming_soon_games_are_in_alerts_and_welcomes_but_not_recorded():
+    now_free, later = game(1), game(2)
+    site = FakeSite([person(1, now_free)])
+    mailer = FakeMailer()
+    assert deliver(site, mailer, [now_free], LONDON, [later]) == 0
+    (message,) = mailer.sent
+    assert "Game 2" in message.get_body(("plain",)).get_content()
+    assert site.records == [("token1", [offer_key(now_free)])]
+
+    prepare_welcome(site, [now_free], LONDON, [later])
+    offers, _, _, text = site.latest
+    assert [offer["key"] for offer in offers] == [offer_key(now_free)]
+    assert "Game 2" in text
+
+
 def test_no_free_games_clears_the_welcome_email():
     site = FakeSite([])
     prepare_welcome(site, [], LONDON)

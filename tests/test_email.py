@@ -282,3 +282,27 @@ def test_the_welcome_email_says_so():
     email = render_email([giveaway()], LONDON, welcome=True)
     assert email.subject.startswith("Welcome to Freeload")
     assert "Welcome aboard." in email.html and "Welcome aboard." in email.text
+
+
+def test_coming_soon_games_follow_the_free_ones_without_a_link():
+    later = giveaway(
+        title="Next Game",
+        start=datetime(2026, 12, 28, 16, tzinfo=timezone.utc),
+        end=datetime(2026, 12, 29, 16, tzinfo=timezone.utc),
+        claim_url="https://store.epicgames.com/en-GB/p/next-game",
+        original_price="£7.99",
+    )
+    email = render_email([giveaway()], LONDON, upcoming=[later])
+    assert email.subject == "Freeload: Monument Valley 3 is free on Epic Games"
+    for body in (email.html, email.text):
+        assert body.index("Monument Valley 3") < body.index("Coming soon")
+        assert body.index("Coming soon") < body.index("Next Game")
+        assert "Free from Monday 28 December 2026 at 16:00 GMT" in body
+        assert "£7.99" in body
+        assert "/p/next-game" not in body
+    assert email.html.count("Claim free game") == 1
+
+
+def test_there_is_no_coming_soon_section_without_upcoming_games():
+    email = render_email([giveaway()], LONDON)
+    assert "Coming soon" not in email.html + email.text

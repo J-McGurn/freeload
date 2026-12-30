@@ -30,6 +30,7 @@ from freeload.email_sender import (
     render_email,
 )
 from freeload.filters import unique_and_sorted
+from freeload.models import Giveaway
 from freeload.site import Site, SiteError
 from freeload.stores import Storefront, StorefrontError
 from freeload.stores.epic import EpicGamesStore
@@ -56,14 +57,20 @@ def update_free_games(site: Site, config: AppConfig, now: datetime) -> bool:
     return True
 
 
-def update_upcoming(
-    site: Site, stores: list[Storefront], config: AppConfig, now: datetime
-) -> bool:
+def find_upcoming(stores: list[Storefront], now: datetime) -> list[Giveaway] | None:
+    """The coming-soon games, or None if unknown. The alerts go out either way."""
+    try:
+        return [game for store in stores for game in store.fetch_upcoming(now)]
+    except StorefrontError as error:
+        log.error("The coming-soon games could not be read: %s", error)
+        return None
+
+
+def update_upcoming(site: Site, games: list[Giveaway], config: AppConfig) -> bool:
     """Refresh the website's coming-soon games. The alerts do not depend on it."""
     try:
-        games = [game for store in stores for game in store.fetch_upcoming(now)]
         publish_upcoming(site, games, config.timezone)
-    except (StorefrontError, SiteError) as error:
+    except SiteError as error:
         # The website drops each game it has once that game's start has passed.
         log.error("The coming-soon games were not updated: %s", error)
         return False
@@ -116,6 +123,7 @@ def run(args: argparse.Namespace) -> int:
             )
     else:
         log.info("No verified free games right now.")
+    upcoming = find_upcoming(stores, now)
 
     if site is None:
         if not giveaways:
@@ -125,6 +133,7 @@ def run(args: argparse.Namespace) -> int:
             config.timezone,
             unsubscribe_url="https://example.invalid/unsubscribe",
             privacy_url="https://example.invalid/privacy",
+            upcoming=upcoming or [],
         )
         args.output_dir.mkdir(parents=True, exist_ok=True)
         (args.output_dir / "email.html").write_text(
@@ -136,11 +145,12 @@ def run(args: argparse.Namespace) -> int:
         log.info("Preview written to %s", (args.output_dir / "email.html").resolve())
         return 0
 
-    prepare_welcome(site, giveaways, config.timezone)
+    prepare_welcome(site, giveaways, config.timezone, upcoming or [])
     with Mailer(smtp) as mailer:
-        failed = deliver(site, mailer, giveaways, config.timezone)
+        failed = deliver(site, mailer, giveaways, config.timezone, upcoming or [])
     # After the emails, so that nothing here can delay or stop them.
-    announced = update_upcoming(site, stores, config, now)
+    # If they couldn't be read, the website keeps the ones it already has.
+    announced = upcoming is not None and update_upcoming(site, upcoming, config)
     listed = update_free_games(site, config, now)
     return 1 if failed or not announced or not listed else 0
 

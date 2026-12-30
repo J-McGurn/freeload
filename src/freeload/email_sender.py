@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import smtplib
 import ssl
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from email import policy
@@ -96,8 +97,13 @@ def render_email(
     welcome: bool = False,
     unsubscribe_url: str | None = None,
     privacy_url: str | None = None,
+    upcoming: Sequence[Giveaway] = (),
 ) -> RenderedEmail:
-    """Render one email containing every giveaway, grouped by store."""
+    """Render one email containing every giveaway, grouped by store.
+
+    ``upcoming`` games are listed after them as coming soon. On their own they
+    are never a reason for an email.
+    """
     if not giveaways:
         raise ValueError("Refusing to render an email with no games in it.")
 
@@ -127,6 +133,15 @@ def render_email(
         "tagline": TAGLINE,
         "subject": WELCOME_SUBJECT if welcome else _subject(giveaways),
         "stores": stores,
+        "upcoming": [
+            {
+                "title": game.title,
+                "image_url": game.image_url,
+                "original_price": game.original_price,
+                "starts": format_datetime(game.start, zone),
+            }
+            for game in upcoming
+        ],
         "welcome": welcome,
         "unsubscribe_url": unsubscribe_url,
         "privacy_url": privacy_url,

@@ -105,6 +105,37 @@
 {% endfor %}
 {% endfor %}
 
+{% if upcoming %}
+  <tr>
+    <td align="center" style="padding:4px 0 14px 0;">
+      <h2 style="margin:0; font-size:19px; line-height:26px; font-weight:700; color:#ffffff;">Coming soon</h2>
+    </td>
+  </tr>
+
+{% for game in upcoming %}
+  <tr>
+    <td style="padding:0 0 14px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#171724" style="background-color:#171724; border:1px solid #2c2c40; border-radius:14px; border-collapse:separate;">
+        <tr>
+{% if game.image_url %}
+          <td width="140" valign="middle" style="width:140px; padding:14px 0 14px 14px;">
+            <img src="{{ game.image_url }}" alt="" width="140" style="display:block; width:140px; height:auto; border:0; border-radius:8px;">
+          </td>
+{% endif %}
+          <td valign="middle" style="padding:14px 18px;">
+            <h3 style="margin:0; font-size:17px; line-height:23px; font-weight:700; color:#ffffff;">{{ game.title }}</h3>
+            <p style="margin:4px 0 0 0; font-size:13px; line-height:19px; color:#fbbf24;">Free from {{ game.starts }}</p>
+{% if game.original_price %}
+            <p style="margin:4px 0 0 0; font-size:14px; line-height:19px; color:#8b8fa3;"><s style="text-decoration:line-through;">{{ game.original_price }}</s></p>
+{% endif %}
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+{% endfor %}
+{% endif %}
+
   <!-- Footer -->
   <tr>
     <td align="center" style="padding:8px 16px 4px 16px; border-top:1px solid #23233a;">
