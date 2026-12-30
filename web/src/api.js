@@ -1,5 +1,6 @@
 // The private interface used by the daily GitHub run.
 import * as delivery from "./delivery.js";
+import { MAX_FREE_GAMES, saveFreeGames } from "./free-games.js";
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -37,6 +38,13 @@ export async function api(request, env, now) {
     isText(body.subject, 300) && isText(body.html, 200000) && isText(body.text, 100000)
   ) {
     await delivery.saveLatest(env.DB, body);
+    return json({ ok: true });
+  }
+  if (
+    path === "/api/free-games" &&
+    Array.isArray(body?.games) && body.games.length <= MAX_FREE_GAMES &&
+    (await saveFreeGames(env.DB, body.games))
+  ) {
     return json({ ok: true });
   }
   return json({ error: "bad request" }, 400);

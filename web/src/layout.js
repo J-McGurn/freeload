@@ -10,6 +10,7 @@ const STYLE = `
   :root { color-scheme: dark; --gold: #ffd23f; --bg: #12121a; --text: #e8e8ee; --head: #fff; --soft: #c3c6d1; --muted: #9a9aa6; --accent: #ffd23f; --line: #23233a; --card: #171724; --card-line: #2c2c40; --panel: #262633; --panel-line: #44445a; --field: #12121a; --field-line: #4a4a62; --quiet-line: #3a3a52; --ends: #fbbf24; --was: #8b8fa3; }
   :root[data-theme=light] { color-scheme: light; --gold: #eab000; --bg: #ffffff; --text: #23232e; --head: #14141c; --soft: #44455a; --muted: #5f6072; --accent: #1f2a44; --line: #e3e3ea; --card: #f5f5f8; --card-line: #e3e3ea; --panel: #ececf1; --panel-line: #d2d2dc; --field: #ffffff; --field-line: #b9b9c8; --quiet-line: #c5c5d2; --ends: #8a5300; --was: #6b6d80; }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 'Segoe UI', Helvetica, Arial, sans-serif; }
   @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
   .wrap { max-width: 920px; margin: 0 auto; padding: 0 24px; }
@@ -68,6 +69,35 @@ const STYLE = `
   .body .button { align-self: stretch; margin-top: auto; white-space: normal; }
   .none { margin: 0; text-align: center; color: var(--soft); }
 
+  .intro { margin: -12px 0 22px; text-align: center; color: var(--muted); font-size: 14px; }
+  .f2p { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .f2p a { display: flex; flex-direction: column; border: 1px solid var(--card-line); border-radius: 12px; overflow: hidden; background: var(--card); color: var(--head); text-decoration: none; }
+  .f2p a:hover { border-color: #ffd23f; }
+  .f2p img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #1f2a44; }
+  .f2p span { padding: 10px 12px; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+  .see-all { max-width: 340px; margin: 22px auto 0; }
+
+  .wrap.all { padding-top: 32px; padding-bottom: 48px; }
+  .all h1 { margin: 0 0 6px; text-align: center; }
+  .all .intro { margin: 0 0 20px; }
+  .search { width: 100%; padding: 13px 14px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--field); color: var(--head); font: inherit; }
+  .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+  .drop { position: relative; border: 0; padding: 0; }
+  .drop summary, .sort { display: block; padding: 10px 14px; border: 1px solid var(--quiet-line); border-radius: 10px; background: var(--bg); color: var(--head); font: 600 14px 'Segoe UI', Helvetica, Arial, sans-serif; list-style: none; cursor: pointer; }
+  .drop summary::-webkit-details-marker { display: none; }
+  .drop summary::after { content: " \\25BE"; color: var(--muted); }
+  .drop[open] summary, .drop.on summary { border-color: #ffd23f; }
+  .panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; width: 260px; padding: 10px; border: 1px solid var(--panel-line); border-radius: 12px; background: var(--panel); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+  .panel .search { padding: 8px 10px; margin-bottom: 6px; font-size: 14px; }
+  .options { max-height: 260px; overflow-y: auto; }
+  .options label { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 7px; font-size: 14px; cursor: pointer; }
+  .options label:hover { background: var(--bg); }
+  .options input { width: 16px; height: 16px; accent-color: #ffd23f; }
+  .options small { margin-left: auto; color: var(--muted); }
+  .clear { padding: 10px 6px; background: transparent; color: var(--gold); font-size: 14px; font-weight: 600; }
+  .count { margin: 18px 0 12px; color: var(--muted); font-size: 14px; }
+  .more { margin: 24px auto 0; }
+
   .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
   .step { padding: 20px; border-radius: 14px; background: var(--card); }
   .step b { display: inline-flex; width: 30px; height: 30px; align-items: center; justify-content: center; margin-bottom: 10px; border-radius: 50%; background: #ffd23f; color: #1f2a44; }
@@ -103,9 +133,13 @@ const STYLE = `
     .actions { gap: 8px; }
     .theme { width: 40px; height: 40px; }
     .subscribe { padding: 9px 14px; }
+    .f2p { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .filters { position: relative; }
+    .drop { position: static; }
+    .panel { width: 100%; }
     /* The section links get a row of their own. */
     .links { order: 1; width: 100%; justify-content: space-around; font-size: 13px; }
-    .links a { padding: 7px 10px; }
+    .links a { padding: 7px 6px; }
     section { scroll-margin-top: 100px; }
     #signup { scroll-margin-top: 160px; }
     .signup { padding: 16px 16px 14px; }
@@ -139,6 +173,7 @@ ${description ? `<meta name="description" content="${description}">\n` : ""}<tit
     <a class="brand" href="/"><img src="/logo.png" alt="">freeload</a>
     <div class="links">
       ${hasNow ? `<a href="${to("now")}">Free now</a>` : ""}
+      <a href="/free-to-play">Free to play</a>
       <a href="${to("how")}">How it works</a>
       <a href="${to("faq")}">FAQs</a>
     </div>

@@ -66,6 +66,9 @@ class Site:
         body = {"offers": offers, "subject": subject, "html": html, "text": text}
         self._post("/api/latest", body)
 
+    def save_free_games(self, games: list[dict]) -> None:
+        self._post("/api/free-games", {"games": games})
+
     def pending(self, offers: list[str]) -> tuple[int, list[Recipient]]:
         """Places left, and who still needs which of these offers."""
         data = self._post("/api/pending", {"offers": offers})
