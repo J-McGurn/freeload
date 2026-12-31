@@ -62,7 +62,7 @@ function playSection(play) {
   return `<section id="play">
   <div class="wrap">
     <h2>Free to play</h2>
-    <p class="intro">Free to download any time. Some sell extras in the game.</p>
+    <p class="intro">Free to download and play any time.</p>
     <div class="f2p">${play.games.map(tile).join("\n")}</div>
     <a class="button see-all" href="/free-to-play">See all ${Number(play.count)} games</a>
   </div>
@@ -103,7 +103,7 @@ const HOW = `<section id="how">
 const FAQS = `<section id="faq">
   <div class="wrap faq">
     <h2>FAQs</h2>
-    <details open><summary>Does Freeload cost anything?</summary><p>Not a penny. Freeload is free, and we'll never ask for your payment details.</p></details>
+    <details><summary>Does Freeload cost anything?</summary><p>Not a penny. Freeload is free, and we'll never ask for your payment details.</p></details>
     <details><summary>How often will you email me?</summary><p>Only when something new goes free. Usually about once a week, and more often during Epic's holiday sale.</p></details>
     <details><summary>Which stores do you cover?</summary><p>The Epic Games Store for now.</p></details>
     <details><summary>I didn't get the confirmation email.</summary><p>Look in your Junk or Spam folder, then add ${CONTACT} to your contacts.</p></details>
@@ -165,7 +165,7 @@ export function freePage({ games }) {
     head: '\n<script src="/free-games.js" defer></script>',
     content: `<div class="wrap all">
   <h1>Free to play</h1>
-  <p class="intro">Every free game out now on the Epic Games Store. Some sell extras in the game.</p>
+  <p class="intro">Every free game out now on the Epic Games Store.</p>
   ${games ? browser : '<p class="intro">The list isn\'t ready yet. Please check back soon.</p>'}
 </div>`,
   });
