@@ -121,6 +121,7 @@ test("every page has the navbar, so there is always a way back", async () => {
     assert.match(body, /<button class="theme" type="button"/);
   }
   const home = await app.call("/");
+  assert.match(home.body, /<meta name="google-site-verification" content="[\w-]+" \/>[\s\S]*<\/head>/);
   assert.match(home.body, /<a class="subscribe" href="#signup">/);
   assert.match(home.body, /<input [^>]*id="signup"/);
   const policy = home.headers.get("Content-Security-Policy");

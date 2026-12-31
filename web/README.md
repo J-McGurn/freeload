@@ -40,8 +40,19 @@ Then, using wrangler 4.172.1 (newer releases need Node.js 22.19):
 
 ## Update
 
-`npx wrangler@4.172.1 deploy`. If `schema.sql` has changed, run step 2 above
-first; it only adds what is missing.
+Merge into `main`. When anything in `web/` changes there,
+[deploy.yml](../.github/workflows/deploy.yml) runs the tests, runs `schema.sql`
+(which only adds what is missing) and deploys. Check that the run succeeded: if
+it failed, the live site is behind `main`.
+
+It needs two Actions secrets in the GitHub repository:
+
+- `CLOUDFLARE_API_TOKEN`: made from Cloudflare's **Edit Cloudflare Workers**
+  template, with **D1: Edit** added
+- `CLOUDFLARE_ACCOUNT_ID`: your Cloudflare account ID
+
+To deploy by hand instead, check out `main`, then run step 2 above and
+`npx wrangler@4.172.1 deploy` from `web`.
 
 ## Connect the daily run
 
