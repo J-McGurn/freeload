@@ -103,7 +103,7 @@ const HOW = `<section id="how">
 const FAQS = `<section id="faq">
   <div class="wrap faq">
     <h2>FAQs</h2>
-    <details open><summary>Does Freeload cost anything?</summary><p>Not a penny. Freeload is free, and we'll never ask for your payment details.</p></details>
+    <details><summary>Does Freeload cost anything?</summary><p>Not a penny. Freeload is free, and we'll never ask for your payment details.</p></details>
     <details><summary>How often will you email me?</summary><p>Only when something new goes free. Usually about once a week, and more often during Epic's holiday sale.</p></details>
     <details><summary>Which stores do you cover?</summary><p>The Epic Games Store for now.</p></details>
     <details><summary>I didn't get the confirmation email.</summary><p>Look in your Junk or Spam folder, then add ${CONTACT} to your contacts.</p></details>
