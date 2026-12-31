@@ -62,7 +62,7 @@ function playSection(play) {
   return `<section id="play">
   <div class="wrap">
     <h2>Free to play</h2>
-    <p class="intro">Free to download any time. Some sell extras in the game.</p>
+    <p class="intro">Free to download and play any time.</p>
     <div class="f2p">${play.games.map(tile).join("\n")}</div>
     <a class="button see-all" href="/free-to-play">See all ${Number(play.count)} games</a>
   </div>
@@ -165,7 +165,7 @@ export function freePage({ games }) {
     head: '\n<script src="/free-games.js" defer></script>',
     content: `<div class="wrap all">
   <h1>Free to play</h1>
-  <p class="intro">Every free game out now on the Epic Games Store. Some sell extras in the game.</p>
+  <p class="intro">Every free game out now on the Epic Games Store.</p>
   ${games ? browser : '<p class="intro">The list isn\'t ready yet. Please check back soon.</p>'}
 </div>`,
   });
